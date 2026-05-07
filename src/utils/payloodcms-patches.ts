@@ -1,4 +1,4 @@
-import type { Annotation, PayloadCMSPatch } from 'src/types.js'
+import type { Annotation, PayloadCMSPatch } from '../types.js'
 
 type JsonLike = { [key: string]: JsonLike } | JsonLike[] | null | string
 
@@ -15,7 +15,11 @@ function getPathSegments(path: string): string[] {
 }
 
 function validatePatch(patch: Record<string, unknown>): PayloadCMSPatch {
-  const { path, value } = patch
+  const { path, value, op } = patch
+
+  if (op !== undefined) {
+    throw new Error('Patch operation must be undefined - only "add" is supported')
+  }
 
   if (typeof path !== 'string' || !path.trim()) {
     throw new Error('PayloadCMSPatch path is required')
