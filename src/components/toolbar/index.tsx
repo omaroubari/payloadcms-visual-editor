@@ -18,6 +18,7 @@ import {
   identifyElement,
   parseComputedStylesString,
 } from '../../utils/element-identification.js'
+import { identifyPayloadField } from '../../utils/payload-field-identification.js'
 import { originalRequestAnimationFrame, originalSetTimeout } from '../../utils/freeze-animations.js'
 import { generateOutput } from '../../utils/generate-output.js'
 import { generatePatches } from '../../utils/payloodcms-patches.js'
@@ -94,22 +95,6 @@ function identifyElementWithReact(
     elementName,
     path,
     reactComponents: reactInfo.path,
-  }
-}
-
-/**
- * Identifies an element and returns a human-readable name + PayloadCMS field path
- */
-export function identifyPayloadField(element: HTMLElement) {
-  const marker = element.closest('[data-payload-path]')
-  if (!marker || !(marker instanceof HTMLElement)) {
-    return
-  }
-  const path = marker.dataset.payloadPath
-  const { name } = identifyElement(element)
-  return {
-    name: path ? `${element.tagName.toLowerCase()} ${path}` : name,
-    path: path ?? 'Path not found',
   }
 }
 
