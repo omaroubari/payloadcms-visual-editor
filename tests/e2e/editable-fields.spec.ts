@@ -106,4 +106,36 @@ test.describe('Editable field identification', () => {
     const popover = page.getByLabel('Visual editor popover')
     await expect(popover).toBeVisible()
   })
+
+  test('not logged in → no editable fields, no toolbar', async ({ page }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await page.goto('/home', { waitUntil: 'networkidle' })
+
+    const editableFields = page.locator('[data-payload-path]')
+    await expect(editableFields).toHaveCount(0)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(0)
+  })
+
+  test('logged in but not in preview → no editable fields, no toolbar', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await loginProgrammatically(page)
+
+    await page.goto('/home', { waitUntil: 'networkidle' })
+
+    const editableFields = page.locator('[data-payload-path]')
+    await expect(editableFields).toHaveCount(0)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(0)
+  })
 })
