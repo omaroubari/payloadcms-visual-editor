@@ -12,8 +12,8 @@ import { defineConfig, devices } from '@playwright/test'
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  testDir: './',
-  testMatch: ['**/dev/e2e.spec.{ts,js}', '**/tests/e2e/*.spec.{ts,js}'],
+testDir: './tests/e2e',
+  testMatch: ['**/dev/e2e.spec.{ts,js}', '**/*.spec.{ts,js}'],
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
