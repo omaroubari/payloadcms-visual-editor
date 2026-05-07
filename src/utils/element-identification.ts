@@ -14,6 +14,9 @@ function getParentElement(element: Element): Element | null {
   if (element.parentElement) {
     return element.parentElement
   }
+  if (element.parentNode && 'tagName' in element.parentNode) {
+    return element.parentNode as Element
+  }
   const root = element.getRootNode()
   if (root instanceof ShadowRoot) {
     return root.host
@@ -61,7 +64,7 @@ export function getShadowHost(element: Element): Element | null {
  * Gets a readable path for an element (e.g., "article > section > p")
  * Supports elements inside shadow DOM by crossing shadow boundaries.
  */
-export function getElementPath(target: HTMLElement, maxDepth = 4): string {
+export function getElementPath(target: HTMLElement, maxDepth = 5): string {
   const parts: string[] = []
   let current: HTMLElement | null = target
   let depth = 0
@@ -104,11 +107,20 @@ export function getElementPath(target: HTMLElement, maxDepth = 4): string {
 /**
  * Identifies an element and returns a human-readable name + path + tag
  */
-export function identifyElement(target: HTMLElement): { name: string; path: string } {
-  const path = getElementPath(target)
+export function identifyElement(target: Element): { name: string; path: string } {
+  const htmlTarget = target instanceof HTMLElement ? target : null
+  const path = getElementPath(htmlTarget as HTMLElement)
 
-  if (target.dataset.element) {
-    return { name: target.dataset.element, path }
+  if (htmlTarget?.dataset.element) {
+    return { name: htmlTarget.dataset.element, path }
+  }
+
+  const root = target.getRootNode()
+  if (root instanceof ShadowRoot && root.host) {
+    const hostDataElement = root.host.getAttribute('data-element')
+    if (hostDataElement) {
+      return { name: hostDataElement, path }
+    }
   }
 
   const tag = target.tagName.toLowerCase()
@@ -137,7 +149,7 @@ export function identifyElement(target: HTMLElement): { name: string; path: stri
 
   // Interactive elements
   if (tag === 'button') {
-    const text = target.textContent?.trim()
+    const text = htmlTarget?.textContent?.trim()
     const ariaLabel = target.getAttribute('aria-label')
     if (ariaLabel) {
       return { name: `button [${ariaLabel}]`, path }
@@ -145,7 +157,7 @@ export function identifyElement(target: HTMLElement): { name: string; path: stri
     return { name: text ? `button "${text.slice(0, 25)}"` : 'button', path }
   }
   if (tag === 'a') {
-    const text = target.textContent?.trim()
+    const text = htmlTarget?.textContent?.trim()
     const href = target.getAttribute('href')
     if (text) {
       return { name: `link "${text.slice(0, 25)}"`, path }
@@ -170,27 +182,27 @@ export function identifyElement(target: HTMLElement): { name: string; path: stri
 
   // Headings
   if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tag)) {
-    const text = target.textContent?.trim()
+    const text = htmlTarget?.textContent?.trim()
     return { name: text ? `${tag} "${text.slice(0, 35)}"` : tag, path }
   }
 
   // Text elements
   if (tag === 'p') {
-    const text = target.textContent?.trim()
+    const text = htmlTarget?.textContent?.trim()
     if (text) {
       return { name: `paragraph: "${text.slice(0, 40)}${text.length > 40 ? '...' : ''}"`, path }
     }
     return { name: 'paragraph', path }
   }
   if (tag === 'span' || tag === 'label') {
-    const text = target.textContent?.trim()
+    const text = htmlTarget?.textContent?.trim()
     if (text && text.length < 40) {
       return { name: `"${text}"`, path }
     }
     return { name: tag, path }
   }
   if (tag === 'li') {
-    const text = target.textContent?.trim()
+    const text = htmlTarget?.textContent?.trim()
     if (text && text.length < 40) {
       return { name: `list item: "${text.slice(0, 35)}"`, path }
     }
@@ -200,7 +212,7 @@ export function identifyElement(target: HTMLElement): { name: string; path: stri
     return { name: 'blockquote', path }
   }
   if (tag === 'code') {
-    const text = target.textContent?.trim()
+    const text = htmlTarget?.textContent?.trim()
     if (text && text.length < 30) {
       return { name: `code: \`${text}\``, path }
     }
@@ -221,7 +233,7 @@ export function identifyElement(target: HTMLElement): { name: string; path: stri
 
   // Containers - try to infer meaningful name
   if (['article', 'aside', 'div', 'footer', 'header', 'main', 'nav', 'section'].includes(tag)) {
-    const className = target.className
+    const className = htmlTarget?.className
     const role = target.getAttribute('role')
     const ariaLabel = target.getAttribute('aria-label')
 
