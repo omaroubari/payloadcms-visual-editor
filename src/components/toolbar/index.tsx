@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import type { Annotation, PayloadCMSDocument, PendingAnnotation } from '../../types.js'
 import type { AnnotationPopupCSSHandle } from '../annotation-popup-css/index.js'
 
+import { buildAnnotation } from '../../utils/build-annotation.js'
 import {
   closestCrossingShadow,
   getAccessibilityInfo,
@@ -1412,28 +1413,10 @@ export function VisualEditorToolbar({
         ? annotations.find((annotation) => isSameAnnotationElement(annotation, pendingAnnotation))
         : undefined
 
+      const baseAnnotation = buildAnnotation(pendingAnnotation, comment)
+
       const newAnnotation: Annotation = {
-        id: Date.now().toString(),
-        accessibility: pendingAnnotation.accessibility,
-        boundingBox: pendingAnnotation.boundingBox,
-        comment,
-        computedStyles: pendingAnnotation.computedStyles,
-        cssClasses: pendingAnnotation.cssClasses,
-        element: pendingAnnotation.element,
-        elementBoundingBoxes: pendingAnnotation.elementBoundingBoxes,
-        elementPath: pendingAnnotation.elementPath,
-        fullPath: pendingAnnotation.fullPath,
-        isFixed: pendingAnnotation.isFixed,
-        isMultiSelect: pendingAnnotation.isMultiSelect,
-        nearbyElements: pendingAnnotation.nearbyElements,
-        nearbyText: pendingAnnotation.nearbyText,
-        payloadCMS: { path: pendingAnnotation.payloadCMS.path, value: comment },
-        reactComponents: pendingAnnotation.reactComponents,
-        selectedText: pendingAnnotation.selectedText,
-        sourceFile: pendingAnnotation.sourceFile,
-        timestamp: Date.now(),
-        x: pendingAnnotation.x,
-        y: pendingAnnotation.y,
+        ...baseAnnotation,
         // Protocol fields for server sync
         ...(endpoint && currentSessionId
           ? {
