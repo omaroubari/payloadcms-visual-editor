@@ -1,4 +1,4 @@
-import type { Annotation, PayloadCMSPatch } from 'src/types.js'
+import type { Annotation, PayloadCMSPatch } from '../types.js'
 
 type JsonLike = { [key: string]: JsonLike } | JsonLike[] | null | string
 
