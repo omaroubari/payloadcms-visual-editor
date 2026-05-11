@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
-import { devUser } from '../../dev/helpers/credentials'
+import { devUser } from './helpers/credentials'
 
 const previewSecret = process.env.PREVIEW_SECRET || '83494cd0a71ef3f0'
 const previewURL = `/next/preview?path=%2Fhome&previewSecret=${previewSecret}`
@@ -27,15 +27,18 @@ async function enterPreview(page: Page, url: string, path: RegExp) {
   await expect(visualEditorReady).toHaveCount(1, { timeout: 30_000 })
 }
 
-async function loginProgrammatically(page: Page) {
-  const response = await page.request.post('http://localhost:3000/api/users/login', {
-    data: {
-      email: devUser.email,
-      password: devUser.password,
-    },
-  })
+async function loginViaAdmin(page: Page) {
+  await page.goto('/admin')
 
-  expect(response.ok()).toBeTruthy()
+  if (await page.url().includes('/admin/login')) {
+    const emailField = page.locator('#field-email')
+    await expect(emailField).toBeVisible({ timeout: 120_000 })
+    await page.fill('#field-email', devUser.email)
+    await page.fill('#field-password', devUser.password)
+    await page.getByRole('button', { name: 'Login' }).click()
+  }
+
+  await expect(page).toHaveTitle(/Dashboard/, { timeout: 60_000 })
 }
 
 test.describe('Editable field identification', () => {
@@ -46,7 +49,7 @@ test.describe('Editable field identification', () => {
     page.setDefaultNavigationTimeout(60_000)
     page.setDefaultTimeout(60_000)
 
-    await loginProgrammatically(page)
+    await loginViaAdmin(page)
 
     await enterPreview(page, previewURL, /\/home$/)
 
@@ -70,7 +73,7 @@ test.describe('Editable field identification', () => {
     page.setDefaultNavigationTimeout(60_000)
     page.setDefaultTimeout(60_000)
 
-    await loginProgrammatically(page)
+    await loginViaAdmin(page)
 
     await enterPreview(page, previewURL, /\/home$/)
 
@@ -90,7 +93,7 @@ test.describe('Editable field identification', () => {
     page.setDefaultNavigationTimeout(60_000)
     page.setDefaultTimeout(60_000)
 
-    await loginProgrammatically(page)
+    await loginViaAdmin(page)
 
     await enterPreview(page, previewURL, /\/home$/)
 
