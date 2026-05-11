@@ -170,3 +170,121 @@ test.describe('Multi-field edits in one save', () => {
     expect(publishedData.doc.hero.subheading).not.toBe(nextSubheading)
   })
 })
+
+test.describe('Publish flow with draft verification', () => {
+  test('publishes document and verifies published version has changes', async ({ page }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await loginViaAdmin(page)
+
+    await enterPreview(page, previewURL, /\/home$/)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(1)
+
+    const title = page.locator('[data-payload-path="title"]').first()
+    await expect(title).toBeVisible()
+
+    const originalTitle = (await title.textContent()) ?? ''
+    const publishTitle = `Publish Test Title ${Date.now()}`
+
+    await title.click()
+    await expect(page.getByLabel('Visual editor popover')).toBeVisible()
+    await page.getByLabel('Edit value').fill(publishTitle)
+
+    await expect(title).toHaveText(publishTitle)
+
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled()
+    await page.getByRole('button', { name: 'Publish' }).click()
+
+    await expect(page.getByText('Published')).toBeVisible({ timeout: 30_000 })
+
+    await page.waitForURL(/\/home$/, { timeout: 30_000 })
+
+    const publishedResponse = await page.request.get('http://localhost:3000/api/pages/home')
+    expect(publishedResponse.ok()).toBeTruthy()
+    const publishedData = await publishedResponse.json()
+    expect(publishedData.doc.title).toBe(publishTitle)
+    expect(publishedData.doc._status).toBe('published')
+  })
+
+  test('publishes document and verifies draft version converges', async ({ page }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await loginViaAdmin(page)
+
+    await enterPreview(page, previewURL, /\/home$/)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(1)
+
+    const title = page.locator('[data-payload-path="title"]').first()
+    await expect(title).toBeVisible()
+
+    const convergeTitle = `Converge Test Title ${Date.now()}`
+
+    await title.click()
+    await expect(page.getByLabel('Visual editor popover')).toBeVisible()
+    await page.getByLabel('Edit value').fill(convergeTitle)
+
+    await expect(title).toHaveText(convergeTitle)
+
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled()
+    await page.getByRole('button', { name: 'Publish' }).click()
+
+    await expect(page.getByText('Published')).toBeVisible({ timeout: 30_000 })
+
+    await page.waitForURL(/\/home$/, { timeout: 30_000 })
+
+    const draftResponse = await page.request.get('http://localhost:3000/api/pages/home', {
+      params: { draft: 'true' },
+    })
+    expect(draftResponse.ok()).toBeTruthy()
+    const draftData = await draftResponse.json()
+    expect(draftData.doc.title).toBe(convergeTitle)
+
+    const publishedResponse = await page.request.get('http://localhost:3000/api/pages/home')
+    expect(publishedResponse.ok()).toBeTruthy()
+    const publishedData = await publishedResponse.json()
+    expect(publishedData.doc.title).toBe(convergeTitle)
+    expect(publishedData.doc._status).toBe('published')
+  })
+
+  test('non-preview page reflects published content', async ({ page }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await loginViaAdmin(page)
+
+    await enterPreview(page, previewURL, /\/home$/)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(1)
+
+    const title = page.locator('[data-payload-path="title"]').first()
+    await expect(title).toBeVisible()
+
+    const nonPreviewTitle = `Non-Preview Title ${Date.now()}`
+
+    await title.click()
+    await expect(page.getByLabel('Visual editor popover')).toBeVisible()
+    await page.getByLabel('Edit value').fill(nonPreviewTitle)
+
+    await expect(title).toHaveText(nonPreviewTitle)
+
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled()
+    await page.getByRole('button', { name: 'Publish' }).click()
+
+    await expect(page.getByText('Published')).toBeVisible({ timeout: 30_000 })
+
+    await page.waitForURL(/\/home$/, { timeout: 30_000 })
+
+    await page.goto('http://localhost:3000/home')
+    await expect(page.locator('h1')).toHaveText(nonPreviewTitle)
+  })
+})

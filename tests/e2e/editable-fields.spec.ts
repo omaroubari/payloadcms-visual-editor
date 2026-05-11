@@ -131,7 +131,7 @@ test.describe('Editable field identification', () => {
     page.setDefaultNavigationTimeout(60_000)
     page.setDefaultTimeout(60_000)
 
-    await loginProgrammatically(page)
+    await loginViaAdmin(page)
 
     await page.goto('/home', { waitUntil: 'networkidle' })
 
