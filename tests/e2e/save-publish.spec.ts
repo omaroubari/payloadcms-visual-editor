@@ -170,3 +170,95 @@ test.describe('Multi-field edits in one save', () => {
     expect(publishedData.doc.hero.subheading).not.toBe(nextSubheading)
   })
 })
+
+test.describe('Error states for invalid data', () => {
+  test('submitting patches for invalid paths shows error feedback', async ({ page }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await loginViaAdmin(page)
+
+    await enterPreview(page, previewURL, /\/home$/)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(1)
+
+    const title = page.locator('[data-payload-path="title"]').first()
+    await expect(title).toBeVisible()
+
+    await title.click()
+    await expect(page.getByLabel('Visual editor popover')).toBeVisible()
+    await page.getByLabel('Edit value').fill('Updated Title')
+
+    const saveButton = page.getByRole('button', { name: 'Save' })
+    await expect(saveButton).toBeEnabled()
+
+    const response = await page.request.post('http://localhost:3000/api/payload-visual-editor', {
+      data: {
+        id: 'home',
+        collection: 'pages',
+        action: 'save',
+        patches: [{ path: 'nonexistent.field', value: 'test' }],
+      },
+      failOnStatusCode: false,
+    })
+
+    expect(response.status()).toBe(400)
+    const responseData = await response.json()
+    expect(responseData.error).toContain('must resolve to an existing string field')
+  })
+
+  test('submitting patches for non-string fields shows error feedback', async ({ page }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await loginViaAdmin(page)
+
+    await enterPreview(page, previewURL, /\/home$/)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(1)
+
+    const response = await page.request.post('http://localhost:3000/api/payload-visual-editor', {
+      data: {
+        id: 'home',
+        collection: 'pages',
+        action: 'save',
+        patches: [{ path: 'createdAt', value: 'not a date' }],
+      },
+      failOnStatusCode: false,
+    })
+
+    expect(response.status()).toBe(400)
+    const responseData = await response.json()
+    expect(responseData.error).toContain('must resolve to an existing string field')
+  })
+
+  test('non-editable elements without data-payload-path cannot be CMS-edited', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    page.setDefaultNavigationTimeout(60_000)
+    page.setDefaultTimeout(60_000)
+
+    await loginViaAdmin(page)
+
+    await enterPreview(page, previewURL, /\/home$/)
+
+    const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+    await expect(visualEditorReady).toHaveCount(1)
+
+    const elementsWithoutPayloadPath = page.locator(
+      '*[class]:not([data-payload-path]):not([data-payload-visual-editor-ready])',
+    )
+    const firstNonEditable = elementsWithoutPayloadPath.first()
+    await expect(firstNonEditable).toBeVisible()
+
+    await firstNonEditable.click({ force: true })
+
+    const popover = page.getByLabel('Visual editor popover')
+    await expect(popover).toHaveCount(0)
+  })
+})
