@@ -28,14 +28,16 @@ async function enterPreview(page: Page, url: string, path: RegExp) {
 }
 
 async function loginViaAdmin(page: Page) {
-  await page.goto('/admin/login')
+  await page.goto('/admin')
 
-  const emailField = page.locator('input[name="email"]')
+  if (await page.url().includes('/admin/login')) {
+    const emailField = page.locator('input[name="email"]')
+    await expect(emailField).toBeVisible({ timeout: 120_000 })
+    await page.fill('input[name="email"]', devUser.email)
+    await page.fill('input[name="password"]', devUser.password)
+    await page.getByRole('button', { name: 'Login' }).click()
+  }
 
-  await expect(emailField).toBeVisible({ timeout: 120_000 })
-  await page.fill('input[name="email"]', devUser.email)
-  await page.fill('input[name="password"]', devUser.password)
-  await page.getByRole('button', { name: 'Login' }).click()
   await expect(page).toHaveTitle(/Dashboard/, { timeout: 60_000 })
 }
 
