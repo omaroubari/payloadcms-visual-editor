@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import type { Annotation, PayloadCMSDocument, PendingAnnotation } from '../../types.js'
 import type { AnnotationPopupCSSHandle } from '../annotation-popup-css/index.js'
 
+import { buildAnnotation } from '../../utils/build-annotation.js'
 import {
   closestCrossingShadow,
   getAccessibilityInfo,
@@ -18,6 +19,7 @@ import {
   identifyElement,
   parseComputedStylesString,
 } from '../../utils/element-identification.js'
+import { identifyPayloadField } from '../../utils/payload-field-identification.js'
 import { originalRequestAnimationFrame, originalSetTimeout } from '../../utils/freeze-animations.js'
 import { generateOutput } from '../../utils/generate-output.js'
 import { generatePatches } from '../../utils/payloodcms-patches.js'
@@ -94,22 +96,6 @@ function identifyElementWithReact(
     elementName,
     path,
     reactComponents: reactInfo.path,
-  }
-}
-
-/**
- * Identifies an element and returns a human-readable name + PayloadCMS field path
- */
-export function identifyPayloadField(element: HTMLElement) {
-  const marker = element.closest('[data-payload-path]')
-  if (!marker || !(marker instanceof HTMLElement)) {
-    return
-  }
-  const path = marker.dataset.payloadPath
-  const { name } = identifyElement(element)
-  return {
-    name: path ? `${element.tagName.toLowerCase()} ${path}` : name,
-    path: path ?? 'Path not found',
   }
 }
 
@@ -1412,28 +1398,10 @@ export function VisualEditorToolbar({
         ? annotations.find((annotation) => isSameAnnotationElement(annotation, pendingAnnotation))
         : undefined
 
+      const baseAnnotation = buildAnnotation(pendingAnnotation, comment)
+
       const newAnnotation: Annotation = {
-        id: Date.now().toString(),
-        accessibility: pendingAnnotation.accessibility,
-        boundingBox: pendingAnnotation.boundingBox,
-        comment,
-        computedStyles: pendingAnnotation.computedStyles,
-        cssClasses: pendingAnnotation.cssClasses,
-        element: pendingAnnotation.element,
-        elementBoundingBoxes: pendingAnnotation.elementBoundingBoxes,
-        elementPath: pendingAnnotation.elementPath,
-        fullPath: pendingAnnotation.fullPath,
-        isFixed: pendingAnnotation.isFixed,
-        isMultiSelect: pendingAnnotation.isMultiSelect,
-        nearbyElements: pendingAnnotation.nearbyElements,
-        nearbyText: pendingAnnotation.nearbyText,
-        payloadCMS: { path: pendingAnnotation.payloadCMS.path, value: comment },
-        reactComponents: pendingAnnotation.reactComponents,
-        selectedText: pendingAnnotation.selectedText,
-        sourceFile: pendingAnnotation.sourceFile,
-        timestamp: Date.now(),
-        x: pendingAnnotation.x,
-        y: pendingAnnotation.y,
+        ...baseAnnotation,
         // Protocol fields for server sync
         ...(endpoint && currentSessionId
           ? {
