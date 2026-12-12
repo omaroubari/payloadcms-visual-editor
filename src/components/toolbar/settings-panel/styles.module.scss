@@ -103,15 +103,11 @@
 
   .settingsHeader,
   .settingsBrand,
-  .settingsBrandSlash,
   .settingsVersion,
   .settingsSection,
   .settingsLabel,
   .cycleButton,
   .cycleDot,
-  .dropdownButton,
-  .sliderLabel,
-  .slider,
   .themeToggle {
     transition:
       background-color 0.25s ease,
@@ -148,19 +144,6 @@
 
     .settingsLabel {
       color: rgba(255, 255, 255, 0.6);
-    }
-
-    .settingsOption {
-      color: rgba(255, 255, 255, 0.85);
-
-      &:hover {
-        background: rgba(255, 255, 255, 0.1);
-      }
-
-      &.selected {
-        background: rgba(255, 255, 255, 0.15);
-        color: #fff;
-      }
     }
   }
 }
@@ -233,11 +216,6 @@
   letter-spacing: -0.0094em;
   color: #fff;
   text-decoration: none;
-}
-
-.settingsBrandSlash {
-  color: var(--agentation-color-accent);
-  transition: color 0.2s ease;
 }
 
 .settingsVersion {
@@ -772,14 +750,6 @@
 
       &.active {
         background: rgba(0, 0, 0, 0.7);
-      }
-    }
-
-    .dropdownButton {
-      color: rgba(0, 0, 0, 0.85);
-
-      &:hover {
-        background: rgba(0, 0, 0, 0.05);
       }
     }
   }
