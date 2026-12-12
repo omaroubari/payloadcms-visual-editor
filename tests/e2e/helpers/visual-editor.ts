@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import { devUser } from './credentials'
 
 export const toolbarSelector = '[data-agentation-toolbar][data-feedback-toolbar]'
-export const editValuePlaceholder = 'What should change?'
+export const editValuePlaceholder = 'Enter replacement content'
 
 export async function login(page: Page) {
   // The page and its request context share the authentication cookie.

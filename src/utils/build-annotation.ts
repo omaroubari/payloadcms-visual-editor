@@ -1,9 +1,6 @@
 import type { Annotation, PendingAnnotation } from '../types.js'
 
-export function buildAnnotation(
-  pendingAnnotation: PendingAnnotation,
-  comment: string,
-): Annotation {
+export function buildAnnotation(pendingAnnotation: PendingAnnotation, comment: string): Annotation {
   const now = Date.now()
 
   return {
@@ -21,7 +18,9 @@ export function buildAnnotation(
     isMultiSelect: pendingAnnotation.isMultiSelect,
     nearbyElements: pendingAnnotation.nearbyElements,
     nearbyText: pendingAnnotation.nearbyText,
-    payloadCMS: { path: pendingAnnotation.payloadCMS.path, value: comment },
+    ...(pendingAnnotation.payloadCMS
+      ? { payloadCMS: { path: pendingAnnotation.payloadCMS.path, value: comment } }
+      : {}),
     reactComponents: pendingAnnotation.reactComponents,
     selectedText: pendingAnnotation.selectedText,
     sourceFile: pendingAnnotation.sourceFile,
