@@ -1,10 +1,10 @@
-import type { ToolbarSettings } from '../index.js'
+import type { ToolbarSettings } from '../toolbar-settings.js'
 
 import { OUTPUT_DETAIL_OPTIONS } from '../../../utils/generate-output.js'
 import { HelpTooltip } from '../../help-tooltip/index.js'
 import { IconChevronLeft, IconMoon, IconSun } from '../../icons/index.js'
 import { Switch } from '../../ui/switch/index.js'
-import { COLOR_OPTIONS } from '../index.js'
+import { COLOR_OPTIONS } from '../toolbar-settings.js'
 import { CheckboxField } from './checkbox-field/index.js'
 import styles from './styles.module.scss'
 

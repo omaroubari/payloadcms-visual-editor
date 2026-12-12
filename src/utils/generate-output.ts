@@ -1,4 +1,7 @@
-import type { OutputDetailLevel, ReactComponentMode } from '../components/toolbar/index.js'
+import type {
+  OutputDetailLevel,
+  ReactComponentMode,
+} from '../components/toolbar/toolbar-settings.js'
 import type { Annotation } from '../types.js'
 
 export const OUTPUT_TO_REACT_MODE: Record<OutputDetailLevel, ReactComponentMode> = {
