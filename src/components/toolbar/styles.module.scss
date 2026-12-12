@@ -1,6 +1,3 @@
-// Page Feedback Toolbar - CSS-only version (no framer-motion)
-// Uses CSS animations for all transitions
-
 // Protect stroke-based icons from host page `svg { fill: currentColor }` rules.
 // Scoped to agentation's own containers to avoid breaking host SVGs that use
 // fill="none" with CSS-based fills (e.g. Tailwind's fill-current).
@@ -129,10 +126,16 @@
 // =============================================================================
 
 .toolbar {
+  --toolbar-height: 44px;
+  --toolbar-control-size: 34px;
+  --toolbar-padding: calc((var(--toolbar-height) - var(--toolbar-control-size)) / 2);
+  --toolbar-resize-duration: 240ms;
+  --content-edit-accent: #ffbc53;
+  --content-edit-accent-ink: #39250c;
   position: fixed;
   bottom: 1.25rem;
   right: 1.25rem;
-  width: 297px;
+  width: max-content;
   z-index: 100000;
   font-family:
     system-ui,
@@ -142,22 +145,18 @@
     Roboto,
     sans-serif;
   pointer-events: none;
-  transition:
-    left 0s,
-    top 0s,
-    right 0s,
-    bottom 0s; // Instant positioning changes
-}
+  transition: right var(--toolbar-resize-duration) cubic-bezier(0.19, 1, 0.22, 1);
 
-// Positional defaults use :where() for zero specificity so consumer className can override.
-// See: https://github.com/benjitaylor/agentation/issues/146
-:where(.toolbar) {
-  bottom: 1.25rem;
-  right: 1.25rem;
+  &.dragging {
+    transition: none;
+  }
 }
 
 .toolbarContainer {
   position: relative;
+  box-sizing: border-box;
+  width: var(--toolbar-width);
+  height: var(--toolbar-height);
   user-select: none;
   margin-left: auto;
   align-self: flex-end;
@@ -172,9 +171,8 @@
     0 4px 16px rgba(0, 0, 0, 0.1);
   pointer-events: auto;
 
-  // Animated properties
   transition:
-    width 0.4s cubic-bezier(0.19, 1, 0.22, 1),
+    width var(--toolbar-resize-duration) cubic-bezier(0.19, 1, 0.22, 1),
     transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
 
   &.entrance {
@@ -187,15 +185,9 @@
   }
 
   &.collapsed {
-    width: 44px;
-    height: 44px;
     border-radius: 22px;
     padding: 0;
     cursor: pointer;
-
-    svg {
-      margin-top: -1px;
-    }
 
     &:hover {
       background: #2a2a2a;
@@ -207,23 +199,30 @@
   }
 
   &.expanded {
-    height: 44px;
     border-radius: 1.5rem;
-    padding: 0.375rem;
-    width: 297px;
+    padding: var(--toolbar-padding);
+  }
+}
 
-    &.serverConnected {
-      width: 297px;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .toolbar {
+    --toolbar-resize-duration: 0ms;
+  }
+
+  .toolbarContainer {
+    transition: none;
   }
 }
 
 .toggleContent {
   position: absolute;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.1s cubic-bezier(0.19, 1, 0.22, 1);
+  transition: opacity 100ms cubic-bezier(0.19, 1, 0.22, 1);
 
   &.visible {
     opacity: 1;
@@ -237,29 +236,48 @@
   }
 }
 
-.controlsContent {
+.controlsViewport {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  justify-content: flex-end;
+  padding-inline: var(--toolbar-padding);
   pointer-events: none;
-  transition:
-    filter 0.8s cubic-bezier(0.19, 1, 0.22, 1),
-    opacity 0.8s cubic-bezier(0.19, 1, 0.22, 1),
-    transform 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+  visibility: hidden;
+  clip-path: inset(0 round 22px);
+  transition: visibility 0s var(--toolbar-resize-duration);
+}
 
-  &.visible {
-    opacity: 1;
-    filter: blur(0px);
-    transform: scale(1);
-    visibility: visible;
+.expanded .controlsViewport {
+  visibility: visible;
+  transition: none;
+  animation: releaseControlsMask var(--toolbar-resize-duration) step-end forwards;
+}
+
+@keyframes releaseControlsMask {
+  to {
+    clip-path: none;
+  }
+}
+
+.controlsContent {
+  display: flex;
+  flex: none;
+  width: max-content;
+  align-items: center;
+  gap: 0.375rem;
+
+  .expanded & {
     pointer-events: auto;
   }
+}
 
-  &.hidden {
-    opacity: 0;
-    filter: blur(10px);
-    transform: scale(0.4);
-  }
+.iconControls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .badge {
@@ -287,6 +305,11 @@
     opacity 0.2s ease;
   transform: scale(1);
 
+  &[data-content-edit] {
+    background-color: var(--content-edit-accent);
+    color: var(--content-edit-accent-ink);
+  }
+
   &.fadeOut {
     opacity: 0;
     transform: scale(0);
@@ -304,8 +327,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: var(--toolbar-control-size);
+  height: var(--toolbar-control-size);
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -316,9 +339,9 @@
     transform 0.1s ease,
     opacity 0.2s ease;
 
-  &:hover:not(:disabled):not([data-active='true']):not([data-failed='true']):not(
-      [data-auto-sync='true']
-    ):not([data-error='true']):not([data-no-hover='true']) {
+  &:hover:not(:disabled):not([data-active='true']):not([data-content-edit]):not(
+      [data-failed='true']
+    ):not([data-auto-sync='true']):not([data-error='true']):not([data-no-hover='true']) {
     background: rgba(255, 255, 255, 0.12);
     color: #fff;
   }
@@ -335,6 +358,11 @@
   &[data-active='true'] {
     color: var(--agentation-color-blue);
     background-color: color-mix(in srgb, var(--agentation-color-blue) 25%, transparent);
+  }
+
+  &[data-content-edit] {
+    color: var(--content-edit-accent);
+    background-color: #513a20;
   }
 
   &[data-error='true'] {
@@ -368,18 +396,12 @@
 
 .actionButton {
   width: auto;
-  min-width: 34px;
+  min-width: var(--toolbar-control-size);
   height: 32px;
-  padding: 0 0.55rem;
+  padding: 0 0.72rem;
   border-radius: 999px;
   font-weight: 600;
   letter-spacing: -0.02em;
-
-  /* &:hover:not(:disabled):not([data-active='true']):not([data-failed='true']):not(
-      [data-error='true']
-    ):not([data-no-hover='true']) {
-    color: inherit;
-  } */
 }
 
 .actionButtonText {
@@ -429,6 +451,17 @@
     0 0 0 2px #1a1a1a,
     0 1px 3px rgba(0, 0, 0, 0.2);
   pointer-events: none;
+
+  .actionButton & {
+    background-color: var(--content-edit-accent);
+    color: var(--content-edit-accent-ink);
+  }
+
+  .publishActionButton & {
+    top: -4px;
+    right: auto;
+    left: calc(100% - 10px);
+  }
 
   [data-theme='light'] & {
     box-shadow:
@@ -512,35 +545,6 @@
 
 .tooltipsInSession .buttonWrapper:hover .buttonTooltip {
   transition-delay: 0s;
-}
-
-.sendButtonWrapper {
-  width: 0;
-  opacity: 0;
-  overflow: hidden;
-  pointer-events: none;
-  margin-left: -0.375rem;
-  transition:
-    width 0.4s cubic-bezier(0.19, 1, 0.22, 1),
-    opacity 0.3s cubic-bezier(0.19, 1, 0.22, 1),
-    margin 0.4s cubic-bezier(0.19, 1, 0.22, 1);
-
-  .controlButton {
-    transform: scale(0.8);
-    transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
-  }
-
-  &.sendButtonVisible {
-    width: 34px;
-    opacity: 1;
-    overflow: visible;
-    pointer-events: auto;
-    margin-left: 0;
-
-    .controlButton {
-      transform: scale(1);
-    }
-  }
 }
 
 .buttonTooltip {
@@ -818,9 +822,9 @@
   .controlButton {
     color: rgba(0, 0, 0, 0.5);
 
-    &:hover:not(:disabled):not([data-active='true']):not([data-failed='true']):not(
-        [data-auto-sync='true']
-      ):not([data-error='true']):not([data-no-hover='true']) {
+    &:hover:not(:disabled):not([data-active='true']):not([data-content-edit]):not(
+        [data-failed='true']
+      ):not([data-auto-sync='true']):not([data-error='true']):not([data-no-hover='true']) {
       background: rgba(0, 0, 0, 0.06);
       color: rgba(0, 0, 0, 0.85);
     }
@@ -828,6 +832,11 @@
     &[data-active='true'] {
       color: var(--agentation-color-blue);
       background: color-mix(in srgb, var(--agentation-color-blue) 15%, transparent);
+    }
+
+    &[data-content-edit] {
+      color: #8a4b00;
+      background-color: #ffedc4;
     }
 
     &[data-error='true'] {

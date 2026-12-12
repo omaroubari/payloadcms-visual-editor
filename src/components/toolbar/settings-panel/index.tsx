@@ -54,6 +54,7 @@ export function SettingsPanel({
     <div
       className={`${styles.settingsPanel} ${isVisible ? styles.enter : styles.exit}`}
       data-agentation-settings-panel
+      data-content-edit={!isAnnotateMode || undefined}
       style={toolbarNearBottom ? { bottom: 'auto', top: 'calc(100% + 0.5rem)' } : undefined}
     >
       <div className={styles.settingsPanelContainer}>

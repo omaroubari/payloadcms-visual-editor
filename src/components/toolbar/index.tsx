@@ -56,14 +56,13 @@ import {
   IconEdit,
   IconEyeAnimated,
   IconGear,
-  IconListSparkle,
   IconSendArrow,
   IconTrashAlt,
-  IconXmarkLarge,
 } from '../icons/index.js'
 import { AnnotationMarker, ExitingMarker, PendingMarker } from './annotation-marker/index.js'
 import { SettingsPanel } from './settings-panel/index.js'
 import styles from './styles.module.scss'
+import { ToolbarCloseButton, ToolbarLauncherIcon } from './toolbar-launcher/index.js'
 
 /**
  * Composes element identification with React component detection.
@@ -513,13 +512,16 @@ export function VisualEditorToolbar({
   >(endpoint ? 'connecting' : 'disconnected')
 
   // Draggable toolbar state
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const [controlsWidth, setControlsWidth] = useState(0)
   const [toolbarPosition, setToolbarPosition] = useState<{
-    x: number
+    rightEdge: number
     y: number
   } | null>(null)
   const [isDraggingToolbar, setIsDraggingToolbar] = useState(false)
   const [dragStartPos, setDragStartPos] = useState<{
-    toolbarX: number
+    toolbarRight: number
     toolbarY: number
     x: number
     y: number
@@ -622,8 +624,13 @@ export function VisualEditorToolbar({
       const savedPosition = localStorage.getItem('feedback-toolbar-position')
       if (savedPosition) {
         const pos = JSON.parse(savedPosition)
-        if (typeof pos.x === 'number' && typeof pos.y === 'number') {
-          setToolbarPosition(pos)
+        if (typeof pos.y === 'number') {
+          if (typeof pos.rightEdge === 'number') {
+            setToolbarPosition({ rightEdge: pos.rightEdge, y: pos.y })
+          } else if (typeof pos.x === 'number') {
+            // Older positions stored the left edge of the content-mode wrapper.
+            setToolbarPosition({ rightEdge: pos.x + 376.75, y: pos.y })
+          }
         }
       }
     } catch (e) {
@@ -1718,6 +1725,19 @@ export function VisualEditorToolbar({
     [onSubmit, contentEdits, documentInfo.id, documentInfo.collection, hasDrafts],
   )
 
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!mounted || isToolbarHidden || !controls) {
+      return
+    }
+
+    const measure = () => setControlsWidth(parseFloat(getComputedStyle(controls).width))
+    const observer = new ResizeObserver(measure)
+    measure()
+    observer.observe(controls)
+    return () => observer.disconnect()
+  }, [isToolbarHidden, mounted])
+
   // Toolbar dragging - mousemove and mouseup
   useEffect(() => {
     if (!dragStartPos) {
@@ -1737,31 +1757,10 @@ export function VisualEditorToolbar({
       }
 
       if (isDraggingToolbar || distance > DRAG_THRESHOLD) {
-        // Calculate new position
-        let newX = dragStartPos.toolbarX + deltaX
-        let newY = dragStartPos.toolbarY + deltaY
-
-        // Constrain to viewport
-        const padding = 20
-        const wrapperWidth = 337 // .toolbar wrapper width
-        const toolbarHeight = 44
-
-        // Content is right-aligned within wrapper via margin-left: auto
-        // Calculate content width based on state
-        const contentWidth = isActive ? (connectionStatus === 'connected' ? 297 : 257) : 44 // collapsed circle
-
-        // Content offset from wrapper left edge
-        const contentOffset = wrapperWidth - contentWidth
-
-        // Min X: content left edge >= padding
-        const minX = padding - contentOffset
-        // Max X: wrapper right edge <= viewport - padding
-        const maxX = window.innerWidth - padding - wrapperWidth
-
-        newX = Math.max(minX, Math.min(maxX, newX))
-        newY = Math.max(padding, Math.min(window.innerHeight - toolbarHeight - padding, newY))
-
-        setToolbarPosition({ x: newX, y: newY })
+        setToolbarPosition({
+          rightEdge: dragStartPos.toolbarRight + deltaX,
+          y: dragStartPos.toolbarY + deltaY,
+        })
       }
     }
 
@@ -1769,6 +1768,10 @@ export function VisualEditorToolbar({
       // If we were actually dragging, set flag to prevent click event
       if (isDraggingToolbar) {
         justFinishedToolbarDragRef.current = true
+        const rect = toolbarRef.current?.getBoundingClientRect()
+        if (rect) {
+          setToolbarPosition({ rightEdge: rect.right, y: rect.top })
+        }
       }
       setIsDraggingToolbar(false)
       setDragStartPos(null)
@@ -1781,83 +1784,30 @@ export function VisualEditorToolbar({
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
     }
-  }, [dragStartPos, isDraggingToolbar, isActive, connectionStatus])
+  }, [dragStartPos, isDraggingToolbar])
 
   // Handle toolbar drag start
-  const handleToolbarMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      // Only drag when clicking the toolbar background (not buttons or settings)
-      if (
-        (e.target as HTMLElement).closest('button') ||
-        (e.target as HTMLElement).closest('[data-agentation-settings-panel]')
-      ) {
-        return
-      }
-
-      // Don't prevent default yet - let onClick work for collapsed state
-
-      // Get toolbar parent's actual current position (toolbarPosition is applied to parent)
-      const toolbarParent = (e.currentTarget as HTMLElement).parentElement
-      if (!toolbarParent) {
-        return
-      }
-
-      const rect = toolbarParent.getBoundingClientRect()
-      const currentX = toolbarPosition?.x ?? rect.left
-      const currentY = toolbarPosition?.y ?? rect.top
-
-      setDragStartPos({
-        toolbarX: currentX,
-        toolbarY: currentY,
-        x: e.clientX,
-        y: e.clientY,
-      })
-      // Don't set isDraggingToolbar yet - wait for actual movement
-    },
-    [toolbarPosition],
-  )
-
-  // Keep toolbar in view on window resize and when toolbar expands/collapses
-  useEffect(() => {
-    if (!toolbarPosition) {
+  const handleToolbarMouseDown = useCallback((e: React.MouseEvent) => {
+    // Only drag when clicking the toolbar background (not buttons or settings)
+    if (
+      (e.target as HTMLElement).closest('button') ||
+      (e.target as HTMLElement).closest('[data-agentation-settings-panel]')
+    ) {
       return
     }
 
-    const constrainPosition = () => {
-      const padding = 20
-      const wrapperWidth = 337 // .toolbar wrapper width
-      const toolbarHeight = 44
+    // Don't prevent default yet - let onClick work for collapsed state
 
-      let newX = toolbarPosition.x
-      let newY = toolbarPosition.y
+    const rect = e.currentTarget.getBoundingClientRect()
 
-      // Content is right-aligned within wrapper via margin-left: auto
-      // Calculate content width based on state
-      const contentWidth = isActive ? (connectionStatus === 'connected' ? 297 : 257) : 44 // collapsed circle
-
-      // Content offset from wrapper left edge
-      const contentOffset = wrapperWidth - contentWidth
-
-      // Min X: content left edge >= padding
-      const minX = padding - contentOffset
-      // Max X: wrapper right edge <= viewport - padding
-      const maxX = window.innerWidth - padding - wrapperWidth
-
-      newX = Math.max(minX, Math.min(maxX, newX))
-      newY = Math.max(padding, Math.min(window.innerHeight - toolbarHeight - padding, newY))
-
-      // Only update if position changed
-      if (newX !== toolbarPosition.x || newY !== toolbarPosition.y) {
-        setToolbarPosition({ x: newX, y: newY })
-      }
-    }
-
-    // Constrain immediately when isActive changes or on mount
-    constrainPosition()
-
-    window.addEventListener('resize', constrainPosition)
-    return () => window.removeEventListener('resize', constrainPosition)
-  }, [toolbarPosition, isActive, connectionStatus])
+    setDragStartPos({
+      toolbarRight: rect.right,
+      toolbarY: rect.top,
+      x: e.clientX,
+      y: e.clientY,
+    })
+    // Don't set isDraggingToolbar yet - wait for actual movement
+  }, [])
 
   const hasAnnotations = annotations.length > 0
   const hasValidWebhook = isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl ?? '')
@@ -2026,25 +1976,30 @@ export function VisualEditorToolbar({
     >
       {/* Toolbar */}
       <div
-        className={`${styles.toolbar} ${userClassName ? ` ${userClassName}` : ''}`}
+        className={`${styles.toolbar} ${isDraggingToolbar ? styles.dragging : ''} ${userClassName ?? ''}`}
         data-agentation-toolbar
         data-feedback-toolbar
-        style={{
-          ...(toolbarPosition
-            ? {
-                bottom: 'auto',
-                left: toolbarPosition.x,
-                right: 'auto',
-                top: toolbarPosition.y,
-              }
-            : undefined),
-          width: isEditCmsMode ? '376.75px' : undefined,
-        }}
+        ref={toolbarRef}
+        style={
+          {
+            '--toolbar-width':
+              isActive && controlsWidth
+                ? `calc(${controlsWidth}px + 2 * var(--toolbar-padding))`
+                : 'var(--toolbar-height)',
+            ...(toolbarPosition
+              ? {
+                  bottom: 'auto',
+                  right: `clamp(20px, 100% - ${toolbarPosition.rightEdge}px, 100% - var(--toolbar-width) - 20px)`,
+                  top: `clamp(20px, ${toolbarPosition.y}px, 100% - var(--toolbar-height) - 20px)`,
+                }
+              : undefined),
+          } as React.CSSProperties
+        }
       >
         {/* Morphing container */}
         <div
           aria-label={!isActive ? 'Start feedback mode' : undefined}
-          className={`${styles.toolbarContainer} ${isActive ? styles.expanded : styles.collapsed} ${showEntranceAnimation ? styles.entrance : ''} ${isToolbarHiding ? styles.hiding : ''} ${!settings.webhooksEnabled && hasValidWebhook ? styles.serverConnected : ''}`}
+          className={`${styles.toolbarContainer} ${isActive ? styles.expanded : styles.collapsed} ${showEntranceAnimation ? styles.entrance : ''} ${isToolbarHiding ? styles.hiding : ''}`}
           onClick={
             !isActive
               ? (e) => {
@@ -2070,253 +2025,236 @@ export function VisualEditorToolbar({
           }
           onMouseDown={handleToolbarMouseDown}
           role={!isActive ? 'button' : undefined}
-          style={{
-            width: isEditCmsMode && isActive ? '376.75px' : undefined,
-          }}
           tabIndex={!isActive ? 0 : -1}
           title={!isActive ? 'Start feedback mode' : undefined}
         >
           {/* Toggle content - visible when collapsed */}
           <div className={`${styles.toggleContent} ${!isActive ? styles.visible : styles.hidden}`}>
-            <IconListSparkle size={24} />
             {visibleAnnotations.length > 0 && (
               <span
                 className={`${styles.badge} ${isActive ? styles.fadeOut : ''} ${showEntranceAnimation ? styles.entrance : ''}`}
+                data-content-edit={isEditCmsMode || undefined}
               >
                 {visibleAnnotations.length}
               </span>
             )}
           </div>
 
-          {/* Controls content - visible when expanded */}
-          <div
-            className={`${styles.controlsContent}
-              ${isActive ? styles.visible : styles.hidden}
+          <ToolbarLauncherIcon isOpen={isActive} />
+
+          <div className={styles.controlsViewport} inert={!isActive}>
+            <div
+              className={`${styles.controlsContent}
               ${
                 toolbarPosition && toolbarPosition.y < 100 ? styles.tooltipBelow : ''
               } ${tooltipsHidden || showSettings ? styles.tooltipsHidden : ''} ${tooltipSessionActive ? styles.tooltipsInSession : ''}`}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                handleControlsMouseEnter()
-              }
-            }}
-            onMouseEnter={handleControlsMouseEnter}
-            onMouseLeave={handleControlsMouseLeave}
-          >
-            <div
-              className={`${styles.buttonWrapper} ${toolbarPosition && toolbarPosition.x < 120 ? styles.buttonWrapperAlignLeft : ''}`}
-              id="toggle-annotate-mode"
+              data-toolbar-controls
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  handleControlsMouseEnter()
+                }
+              }}
+              onMouseEnter={handleControlsMouseEnter}
+              onMouseLeave={handleControlsMouseLeave}
+              ref={controlsRef}
             >
-              <button
-                className={`${styles.controlButton} `}
-                aria-label="Annotate mode"
-                aria-pressed={isAnnotateMode}
-                data-active={isAnnotateMode}
-                disabled={Boolean(pendingAnnotation) || sendState.state === 'sending'}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  hideTooltipsUntilMouseLeave()
-                  toggleAnnotationMode()
-                }}
-                type="button"
-              >
-                <IconEdit size={24} />
-              </button>
-              <span className={styles.buttonTooltip}>
-                {isAnnotateMode ? 'Content edit mode' : 'Annotate mode'}
-                <span className={styles.shortcut}>P</span>
-              </span>
-            </div>
-
-            <div className={styles.buttonWrapper} id="toggle-marker-visibility">
-              <button
-                className={`${styles.controlButton} `}
-                disabled={!hasAnnotations}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  hideTooltipsUntilMouseLeave()
-                  setShowMarkers(!showMarkers)
-                }}
-                type="button"
-              >
-                <IconEyeAnimated isOpen={showMarkers} size={24} />
-              </button>
-              <span className={styles.buttonTooltip}>
-                {showMarkers ? 'Hide markers' : 'Show markers'}
-                <span className={styles.shortcut}>H</span>
-              </span>
-            </div>
-
-            <div className={styles.buttonWrapper} id="copy-markers">
-              <button
-                className={`${styles.controlButton}  ${copied ? styles.statusShowing : ''}`}
-                data-active={copied}
-                disabled={!hasAnnotations}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  hideTooltipsUntilMouseLeave()
-                  void copyOutput()
-                }}
-                type="button"
-              >
-                <IconCopyAnimated copied={copied} size={24} />
-              </button>
-              <span className={styles.buttonTooltip}>
-                Copy feedback
-                <span className={styles.shortcut}>C</span>
-              </span>
-            </div>
-
-            <div className={styles.buttonWrapper} id="clear-markers">
-              <button
-                className={`${styles.controlButton}`}
-                data-danger
-                disabled={!hasAnnotations}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  hideTooltipsUntilMouseLeave()
-                  clearAll()
-                }}
-                type="reset"
-              >
-                <IconTrashAlt size={24} />
-              </button>
-              <span className={styles.buttonTooltip}>
-                Clear all
-                <span className={styles.shortcut}>X</span>
-              </span>
-            </div>
-
-            {isEditCmsMode && hasDrafts && (
-              <div className={`${styles.buttonWrapper}`} id="save-draft">
-                <button
-                  aria-label="Save"
-                  className={`${styles.controlButton} ${styles.actionButton} ${styles.saveActionButton} ${sendState.action === 'save' && ['failed', 'sent'].includes(sendState.state) ? styles.statusShowing : ''}`}
-                  data-active={sendState.action === 'save' && sendState.state === 'sending'}
-                  data-error={sendState.action === 'save' && sendState.state === 'failed'}
-                  data-no-hover={
-                    sendState.action === 'save' &&
-                    (sendState.state === 'sent' || sendState.state === 'failed')
-                  }
-                  disabled={!hasAnnotations || sendState.state === 'sending'}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    hideTooltipsUntilMouseLeave()
-                    void sendToPayload('save')
-                  }}
-                  type="button"
+              <div className={styles.iconControls}>
+                <div
+                  className={`${styles.buttonWrapper} ${toolbarPosition && toolbarPosition.rightEdge - controlsWidth < 120 ? styles.buttonWrapperAlignLeft : ''}`}
+                  id="toggle-annotate-mode"
                 >
-                  <span className={styles.actionButtonText}>Save</span>
-                </button>
-                <span className={styles.buttonTooltip}>Save</span>
-              </div>
-            )}
+                  <button
+                    className={styles.controlButton}
+                    aria-label="Annotate mode"
+                    aria-pressed={isAnnotateMode}
+                    data-active={isAnnotateMode}
+                    data-content-edit={isEditCmsMode || undefined}
+                    disabled={Boolean(pendingAnnotation) || sendState.state === 'sending'}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      hideTooltipsUntilMouseLeave()
+                      toggleAnnotationMode()
+                    }}
+                    type="button"
+                  >
+                    <IconEdit size={24} />
+                  </button>
+                  <span className={styles.buttonTooltip}>
+                    {isAnnotateMode ? 'Content edit mode' : 'Annotate mode'}
+                    <span className={styles.shortcut}>P</span>
+                  </span>
+                </div>
 
-            {isEditCmsMode ? (
-              <div className={`${styles.buttonWrapper}`} id={hasDrafts ? 'publish' : 'save'}>
-                <button
-                  aria-label={hasDrafts ? 'Publish' : 'Save'}
-                  className={`${styles.controlButton} ${styles.actionButton} ${hasDrafts ? styles.publishActionButton : styles.saveActionButton} ${sendState.action === 'publish' && (sendState.state === 'sent' || sendState.state === 'failed') ? styles.statusShowing : ''}`}
-                  data-active={sendState.action === 'publish' && sendState.state === 'sending'}
-                  data-error={sendState.action === 'publish' && sendState.state === 'failed'}
-                  data-no-hover={
-                    sendState.action === 'publish' &&
-                    (sendState.state === 'sent' || sendState.state === 'failed')
-                  }
-                  disabled={!hasAnnotations || sendState.state === 'sending'}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    hideTooltipsUntilMouseLeave()
-                    void sendToPayload('publish')
-                  }}
-                  type="button"
-                >
-                  <span className={styles.actionButtonText}>{hasDrafts ? 'Publish' : 'Save'}</span>
-                  {hasAnnotations && sendState.state === 'idle' && (
-                    <span className={styles.buttonBadge}>{annotations.length}</span>
-                  )}
-                </button>
-                <span className={styles.buttonTooltip}>{hasDrafts ? 'Publish' : 'Save'}</span>
-              </div>
-            ) : (
-              <div
-                className={`${styles.buttonWrapper}
-                  ${styles.sendButtonWrapper} ${isActive && !settings.webhooksEnabled && hasValidWebhook ? styles.sendButtonVisible : ''}`}
-                id="submit"
-              >
-                <button
-                  className={`${styles.controlButton} ${webhookButtonState === 'sent' || webhookButtonState === 'failed' ? styles.statusShowing : ''}`}
-                  data-no-hover={webhookButtonState === 'sent' || webhookButtonState === 'failed'}
-                  disabled={!hasAnnotations || !hasValidWebhook || webhookButtonState === 'sending'}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    hideTooltipsUntilMouseLeave()
-                    void sendToWebhook()
-                  }}
-                  tabIndex={hasValidWebhook ? 0 : -1}
-                  type="button"
-                >
-                  <IconSendArrow size={24} state={webhookButtonState} />
-                  {hasAnnotations && webhookButtonState === 'idle' && (
-                    <span className={styles.buttonBadge}>{annotations.length}</span>
-                  )}
-                </button>
-                <span className={styles.buttonTooltip}>
-                  Send Annotations
-                  <span className={styles.shortcut}>S</span>
-                </span>
-              </div>
-            )}
+                <div className={styles.buttonWrapper} id="toggle-marker-visibility">
+                  <button
+                    className={styles.controlButton}
+                    disabled={!hasAnnotations}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      hideTooltipsUntilMouseLeave()
+                      setShowMarkers(!showMarkers)
+                    }}
+                    type="button"
+                  >
+                    <IconEyeAnimated isOpen={showMarkers} size={24} />
+                  </button>
+                  <span className={styles.buttonTooltip}>
+                    {showMarkers ? 'Hide markers' : 'Show markers'}
+                    <span className={styles.shortcut}>H</span>
+                  </span>
+                </div>
 
-            <div className={styles.buttonWrapper} id="settings">
-              <button
-                className={`${styles.controlButton} `}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  hideTooltipsUntilMouseLeave()
-                  setShowSettings(!showSettings)
-                }}
-                type="button"
-              >
-                <IconGear size={24} />
-              </button>
-              {endpoint && connectionStatus !== 'disconnected' && (
-                <span
-                  className={`${styles.mcpIndicator} ${styles[connectionStatus]} ${showSettings ? styles.hidden : ''}`}
-                  title={connectionStatus === 'connected' ? 'MCP Connected' : 'MCP Connecting...'}
-                />
+                <div className={styles.buttonWrapper} id="copy-markers">
+                  <button
+                    className={`${styles.controlButton} ${copied ? styles.statusShowing : ''}`}
+                    data-active={copied}
+                    disabled={!hasAnnotations}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      hideTooltipsUntilMouseLeave()
+                      void copyOutput()
+                    }}
+                    type="button"
+                  >
+                    <IconCopyAnimated copied={copied} size={24} />
+                  </button>
+                  <span className={styles.buttonTooltip}>
+                    Copy feedback
+                    <span className={styles.shortcut}>C</span>
+                  </span>
+                </div>
+
+                <div className={styles.buttonWrapper} id="clear-markers">
+                  <button
+                    className={styles.controlButton}
+                    data-danger
+                    disabled={!hasAnnotations}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      hideTooltipsUntilMouseLeave()
+                      clearAll()
+                    }}
+                    type="reset"
+                  >
+                    <IconTrashAlt size={24} />
+                  </button>
+                  <span className={styles.buttonTooltip}>
+                    Clear all
+                    <span className={styles.shortcut}>X</span>
+                  </span>
+                </div>
+              </div>
+
+              {isEditCmsMode && hasDrafts && (
+                <div className={styles.buttonWrapper} id="save-draft">
+                  <button
+                    aria-label="Save"
+                    className={`${styles.controlButton} ${styles.actionButton} ${styles.saveActionButton} ${sendState.action === 'save' && ['failed', 'sent'].includes(sendState.state) ? styles.statusShowing : ''}`}
+                    data-active={sendState.action === 'save' && sendState.state === 'sending'}
+                    data-error={sendState.action === 'save' && sendState.state === 'failed'}
+                    data-no-hover={
+                      sendState.action === 'save' &&
+                      (sendState.state === 'sent' || sendState.state === 'failed')
+                    }
+                    disabled={!hasAnnotations || sendState.state === 'sending'}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      hideTooltipsUntilMouseLeave()
+                      void sendToPayload('save')
+                    }}
+                    type="button"
+                  >
+                    <span className={styles.actionButtonText}>Save</span>
+                  </button>
+                  <span className={styles.buttonTooltip}>Save</span>
+                </div>
               )}
-              <span className={styles.buttonTooltip}>Settings</span>
-            </div>
 
-            <div className={styles.divider} />
+              {isEditCmsMode ? (
+                <div className={styles.buttonWrapper} id={hasDrafts ? 'publish' : 'save'}>
+                  <button
+                    aria-label={hasDrafts ? 'Publish' : 'Save'}
+                    className={`${styles.controlButton} ${styles.actionButton} ${hasDrafts ? styles.publishActionButton : styles.saveActionButton} ${sendState.action === 'publish' && (sendState.state === 'sent' || sendState.state === 'failed') ? styles.statusShowing : ''}`}
+                    data-active={sendState.action === 'publish' && sendState.state === 'sending'}
+                    data-error={sendState.action === 'publish' && sendState.state === 'failed'}
+                    data-no-hover={
+                      sendState.action === 'publish' &&
+                      (sendState.state === 'sent' || sendState.state === 'failed')
+                    }
+                    disabled={!hasAnnotations || sendState.state === 'sending'}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      hideTooltipsUntilMouseLeave()
+                      void sendToPayload('publish')
+                    }}
+                    type="button"
+                  >
+                    <span className={styles.actionButtonText}>
+                      {hasDrafts ? 'Publish' : 'Save'}
+                    </span>
+                    {hasAnnotations && sendState.state === 'idle' && (
+                      <span className={styles.buttonBadge}>{annotations.length}</span>
+                    )}
+                  </button>
+                  <span className={styles.buttonTooltip}>{hasDrafts ? 'Publish' : 'Save'}</span>
+                </div>
+              ) : !settings.webhooksEnabled && hasValidWebhook ? (
+                <div className={styles.buttonWrapper} id="submit">
+                  <button
+                    className={`${styles.controlButton} ${webhookButtonState === 'sent' || webhookButtonState === 'failed' ? styles.statusShowing : ''}`}
+                    data-no-hover={webhookButtonState === 'sent' || webhookButtonState === 'failed'}
+                    disabled={!hasAnnotations || webhookButtonState === 'sending'}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      hideTooltipsUntilMouseLeave()
+                      void sendToWebhook()
+                    }}
+                    type="button"
+                  >
+                    <IconSendArrow size={24} state={webhookButtonState} />
+                    {hasAnnotations && webhookButtonState === 'idle' && (
+                      <span className={styles.buttonBadge}>{annotations.length}</span>
+                    )}
+                  </button>
+                  <span className={styles.buttonTooltip}>
+                    Send Annotations
+                    <span className={styles.shortcut}>S</span>
+                  </span>
+                </div>
+              ) : null}
 
-            <div
-              className={`${styles.buttonWrapper}
+              <div className={styles.buttonWrapper} id="settings">
+                <button
+                  className={styles.controlButton}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    hideTooltipsUntilMouseLeave()
+                    setShowSettings(!showSettings)
+                  }}
+                  type="button"
+                >
+                  <IconGear size={24} />
+                </button>
+                {endpoint && connectionStatus !== 'disconnected' && (
+                  <span
+                    className={`${styles.mcpIndicator} ${styles[connectionStatus]} ${showSettings ? styles.hidden : ''}`}
+                    title={connectionStatus === 'connected' ? 'MCP Connected' : 'MCP Connecting...'}
+                  />
+                )}
+                <span className={styles.buttonTooltip}>Settings</span>
+              </div>
 
-                ${
-                  toolbarPosition &&
-                  typeof window !== 'undefined' &&
-                  toolbarPosition.x > window.innerWidth - 120
-                    ? styles.buttonWrapperAlignRight
-                    : ''
-                }`}
-            >
-              <button
-                className={`${styles.controlButton} `}
-                onClick={(e) => {
-                  e.stopPropagation()
+              <div className={styles.divider} />
+
+              <ToolbarCloseButton
+                alignTooltipRight={
+                  toolbarPosition !== null && toolbarPosition.rightEdge > window.innerWidth - 120
+                }
+                onClose={() => {
                   hideTooltipsUntilMouseLeave()
                   deactivate()
                 }}
-                type="button"
-              >
-                <IconXmarkLarge size={24} />
-              </button>
-              <span className={styles.buttonTooltip}>
-                Exit
-                <span className={styles.shortcut}>Esc</span>
-              </span>
+              />
             </div>
           </div>
 
