@@ -16,7 +16,7 @@
   }
 
   &:has(.switchInput:checked) {
-    background-color: var(--agentation-color-blue);
+    background-color: var(--switch-checked-background, var(--agentation-color-blue));
   }
 
   &:has(.switchInput:disabled) {
@@ -45,6 +45,7 @@
   transition: transform 0.15s;
 
   .switchContainer:has(.switchInput:checked) & {
+    background-color: var(--switch-checked-thumb, #fff);
     transform: translateX(8px);
   }
 }

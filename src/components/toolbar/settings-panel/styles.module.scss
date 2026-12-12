@@ -80,6 +80,11 @@
     background-color 0.25s ease,
     box-shadow 0.25s ease;
 
+  &[data-content-edit] {
+    --switch-checked-background: var(--content-edit-accent);
+    --switch-checked-thumb: var(--content-edit-accent-ink);
+  }
+
   &::before,
   &::after {
     content: '';

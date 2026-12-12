@@ -121,6 +121,103 @@ test.describe('Editable field identification', () => {
     await expect(page.locator(toolbarSelector)).toHaveCount(0)
   })
 
+  test('resizes to fit each toolbar mode without shifting its right edge', async ({ page }) => {
+    await login(page)
+    await enterHomePreview(page)
+    await openToolbar(page)
+
+    const toolbar = page.locator(toolbarSelector)
+    const toggle = toolbar.getByRole('button', { name: 'Annotate mode', exact: true })
+    const measure = () =>
+      toggle.evaluate((button) => {
+        const controls = button.closest<HTMLElement>('[data-toolbar-controls]')!
+        const pill = controls.parentElement!.parentElement!
+        const padding = parseFloat(getComputedStyle(pill).paddingInlineStart)
+        return Math.abs(pill.offsetWidth - controls.offsetWidth - padding * 2)
+      })
+    await expect.poll(measure).toBeLessThan(2)
+
+    const switchModes = () =>
+      toggle.evaluate(async (button) => {
+        const toolbar = button.closest('[data-agentation-toolbar]')!
+        const read = () => {
+          const { right, width } = toolbar.getBoundingClientRect()
+          return { right, width }
+        }
+        const before = read()
+        const frames: ReturnType<typeof read>[] = []
+        const start = performance.now()
+        if (button instanceof HTMLButtonElement) {
+          button.click()
+        }
+        while (performance.now() - start < 350) {
+          await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+          frames.push(read())
+        }
+
+        const after = read()
+        const shift = Math.max(...frames.map(({ right }) => Math.abs(right - before.right)))
+        const low = Math.min(before.width, after.width)
+        const high = Math.max(before.width, after.width)
+        return {
+          widthChange: after.width - before.width,
+          shift,
+          interpolated: frames.some(({ width }) => width > low + 2 && width < high - 2),
+        }
+      })
+
+    const collapse = await switchModes()
+    expect(collapse.widthChange).toBeLessThan(-30)
+    expect(collapse.shift).toBeLessThan(1)
+    expect(collapse.interpolated).toBe(true)
+    expect(await measure()).toBeLessThan(2)
+
+    const expand = await switchModes()
+    expect(expand.widthChange).toBeGreaterThan(30)
+    expect(expand.shift).toBeLessThan(1)
+    expect(expand.interpolated).toBe(true)
+    expect(await measure()).toBeLessThan(2)
+  })
+
+  test('reveals sharp, full-size controls inside the expanding pill', async ({ page }) => {
+    await login(page)
+    await enterHomePreview(page)
+
+    const opener = page
+      .locator(toolbarSelector)
+      .getByRole('button', { name: 'Start feedback mode' })
+    const reveal = await opener.evaluate(async (pill) => {
+      const button = pill.querySelector('#toggle-annotate-mode button')!
+      const controls = button.closest<HTMLElement>('[data-toolbar-controls]')!
+      const viewport = controls.parentElement!
+      if (pill instanceof HTMLElement) {
+        pill.click()
+      }
+
+      const frames: { clipped: boolean; fullSize: boolean }[] = []
+      const start = performance.now()
+      while (performance.now() - start < 350) {
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+        const { filter, opacity, transform } = getComputedStyle(controls)
+        frames.push({
+          clipped: getComputedStyle(viewport).clipPath !== 'none',
+          fullSize: opacity === '1' && filter === 'none' && transform === 'none',
+        })
+      }
+      return {
+        startedClipped: frames[0].clipped,
+        finishedUnclipped: !frames.at(-1)!.clipped,
+        fullSizeThroughout: frames.every(({ fullSize }) => fullSize),
+      }
+    })
+
+    expect(reveal).toEqual({
+      startedClipped: true,
+      finishedUnclipped: true,
+      fullSizeThroughout: true,
+    })
+  })
+
   test('logged in outside preview → no editable fields or toolbar', async ({ page }) => {
     await login(page)
 
