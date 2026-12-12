@@ -64,8 +64,7 @@ describe('buildAnnotation', () => {
     const result = buildAnnotation(pending, comment)
 
     expect(result.comment).toBe(comment)
-    expect(result.payloadCMS.value).toBe(comment)
-    expect(result.payloadCMS.path).toBe('button.text')
+    expect(result.payloadCMS).toEqual({ path: 'button.text', value: comment })
   })
 
   it('sets id and timestamp using Date.now()', () => {

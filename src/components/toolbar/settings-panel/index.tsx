@@ -14,6 +14,7 @@ export type SettingsPanelProps = {
   connectionStatus: ConnectionStatus
   endpoint?: string
 
+  isAnnotateMode: boolean
   isDarkMode: boolean
   isDevMode: boolean
 
@@ -37,6 +38,7 @@ export type SettingsPanelProps = {
 export function SettingsPanel({
   connectionStatus,
   endpoint,
+  isAnnotateMode,
   isDarkMode,
   isDevMode,
   isVisible,
@@ -169,9 +171,7 @@ export function SettingsPanel({
 
           {/* Color picker */}
           <div className={styles.settingsSection}>
-            <div className={`${styles.settingsLabel} ${styles.settingsLabelMarker}`}>
-              Marker Color
-            </div>
+            <div className={styles.settingsLabel}>Marker Color</div>
             <div className={styles.colorOptions}>
               {COLOR_OPTIONS.map((color) => (
                 <button
@@ -198,9 +198,13 @@ export function SettingsPanel({
             <CheckboxField
               checked={settings.autoClearAfterCopy}
               className="checkbox-field"
-              label="Clear on copy/send"
+              label={isAnnotateMode ? 'Clear on copy/send' : 'Clear after copying'}
               onChange={(e) => onSettingsChange({ autoClearAfterCopy: e.target.checked })}
-              tooltip="Automatically clear annotations after copying"
+              tooltip={
+                isAnnotateMode
+                  ? 'Automatically clear annotations after copying or sending feedback'
+                  : 'Automatically clear content edits after copying'
+              }
             />
             <CheckboxField
               checked={settings.blockInteractions}
@@ -210,126 +214,129 @@ export function SettingsPanel({
             />
           </div>
 
-          <div className={styles.divider} />
-
-          {/* Nav to automations */}
-          <button
-            className={styles.settingsNavLink}
-            onClick={() => onSettingsPageChange('automations')}
-            type="button"
-          >
-            <span>Manage MCP & Webhooks</span>
-            <span className={styles.settingsNavLinkRight}>
-              {endpoint && connectionStatus !== 'disconnected' && (
-                <span className={`${styles.mcpNavIndicator} ${styles[connectionStatus]}`} />
-              )}
-              <svg
-                fill="none"
-                height="16"
-                viewBox="0 0 16 16"
-                width="16"
-                xmlns="http://www.w3.org/2000/svg"
+          {isAnnotateMode && (
+            <>
+              <div className={styles.divider} />
+              <button
+                className={styles.settingsNavLink}
+                onClick={() => onSettingsPageChange('automations')}
+                type="button"
               >
-                <path
-                  d="M7.5 12.5L12 8L7.5 3.5"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </span>
-          </button>
+                <span>Manage MCP & Webhooks</span>
+                <span className={styles.settingsNavLinkRight}>
+                  {endpoint && connectionStatus !== 'disconnected' && (
+                    <span className={`${styles.mcpNavIndicator} ${styles[connectionStatus]}`} />
+                  )}
+                  <svg
+                    fill="none"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M7.5 12.5L12 8L7.5 3.5"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
+                </span>
+              </button>
+            </>
+          )}
         </div>
 
-        {/* ── Automations page ── */}
-        <div
-          className={`${styles.settingsPage} ${styles.automationsPage} ${settingsPage === 'automations' ? styles.slideIn : ''}`}
-        >
-          <button
-            className={styles.settingsBackButton}
-            onClick={() => onSettingsPageChange('main')}
-            type="button"
+        {isAnnotateMode && (
+          <div
+            className={`${styles.settingsPage} ${styles.automationsPage} ${settingsPage === 'automations' ? styles.slideIn : ''}`}
           >
-            <IconChevronLeft size={16} />
-            <span>Manage MCP & Webhooks</span>
-          </button>
+            <button
+              className={styles.settingsBackButton}
+              onClick={() => onSettingsPageChange('main')}
+              type="button"
+            >
+              <IconChevronLeft size={16} />
+              <span>Manage MCP & Webhooks</span>
+            </button>
 
-          <div className={styles.divider}></div>
+            <div className={styles.divider}></div>
 
-          {/* MCP section */}
-          <div className={styles.settingsSection}>
-            <div className={styles.settingsRow}>
-              <span className={styles.automationHeader}>
-                MCP Connection
-                <HelpTooltip content="Connect via Model Context Protocol to let AI agents like Claude Code receive annotations in real-time." />
-              </span>
-              {endpoint && (
-                <div
-                  className={`${styles.mcpStatusDot} ${styles[connectionStatus]}`}
-                  title={
-                    connectionStatus === 'connected'
-                      ? 'Connected'
-                      : connectionStatus === 'connecting'
-                        ? 'Connecting...'
-                        : 'Disconnected'
-                  }
-                />
-              )}
-            </div>
-            <p className={styles.automationDescription} style={{ paddingBottom: 6 }}>
-              MCP connection allows agents to receive and act on annotations.{' '}
-              <a
-                className={styles.learnMoreLink}
-                href="https://agentation.dev/mcp"
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                Learn more
-              </a>
-            </p>
-          </div>
-
-          <div className={styles.divider}></div>
-
-          {/* Webhooks section */}
-          <div className={`${styles.settingsSection} ${styles.settingsSectionGrow}`}>
-            <div className={styles.settingsRow}>
-              <span className={styles.automationHeader}>
-                Webhooks
-                <HelpTooltip content="Send annotation data to any URL endpoint when annotations change. Useful for custom integrations." />
-              </span>
-              <div className={styles.autoSendContainer}>
-                <label
-                  className={`${styles.autoSendLabel} ${settings.webhooksEnabled ? styles.active : ''} ${!settings.webhookUrl ? styles.disabled : ''}`}
-                  htmlFor="agentation-auto-send"
-                >
-                  Auto-Send
-                </label>
-                <Switch
-                  checked={settings.webhooksEnabled}
-                  disabled={!settings.webhookUrl}
-                  id="agentation-auto-send"
-                  onChange={(e) =>
-                    onSettingsChange({
-                      webhooksEnabled: e.target.checked,
-                    })
-                  }
-                />
+            {/* MCP section */}
+            <div className={styles.settingsSection}>
+              <div className={styles.settingsRow}>
+                <span className={styles.automationHeader}>
+                  MCP Connection
+                  <HelpTooltip content="Connect via Model Context Protocol to let AI agents like Claude Code receive annotations in real-time." />
+                </span>
+                {endpoint && (
+                  <div
+                    className={`${styles.mcpStatusDot} ${styles[connectionStatus]}`}
+                    title={
+                      connectionStatus === 'connected'
+                        ? 'Connected'
+                        : connectionStatus === 'connecting'
+                          ? 'Connecting...'
+                          : 'Disconnected'
+                    }
+                  />
+                )}
               </div>
+              <p className={styles.automationDescription} style={{ paddingBottom: 6 }}>
+                MCP connection allows agents to receive and act on annotations.{' '}
+                <a
+                  className={styles.learnMoreLink}
+                  href="https://agentation.dev/mcp"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Learn more
+                </a>
+              </p>
             </div>
-            <p className={styles.automationDescription}>
-              The webhook URL will receive live annotation changes and annotation data.
-            </p>
-            <textarea
-              className={styles.webhookUrlInput}
-              onChange={(e) => onSettingsChange({ webhookUrl: e.target.value })}
-              onKeyDown={(e) => e.stopPropagation()}
-              placeholder="Webhook URL"
-              value={settings.webhookUrl}
-            />
+
+            <div className={styles.divider}></div>
+
+            {/* Webhooks section */}
+            <div className={`${styles.settingsSection} ${styles.settingsSectionGrow}`}>
+              <div className={styles.settingsRow}>
+                <span className={styles.automationHeader}>
+                  Webhooks
+                  <HelpTooltip content="Send annotation data to any URL endpoint when annotations change. Useful for custom integrations." />
+                </span>
+                <div className={styles.autoSendContainer}>
+                  <label
+                    className={`${styles.autoSendLabel} ${settings.webhooksEnabled ? styles.active : ''} ${!settings.webhookUrl ? styles.disabled : ''}`}
+                    htmlFor="agentation-auto-send"
+                  >
+                    Auto-Send
+                  </label>
+                  <Switch
+                    checked={settings.webhooksEnabled}
+                    disabled={!settings.webhookUrl}
+                    id="agentation-auto-send"
+                    onChange={(e) =>
+                      onSettingsChange({
+                        webhooksEnabled: e.target.checked,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+              <p className={styles.automationDescription}>
+                The webhook URL will receive live annotation changes and annotation data.
+              </p>
+              <textarea
+                className={styles.webhookUrlInput}
+                onChange={(e) => onSettingsChange({ webhookUrl: e.target.value })}
+                onKeyDown={(e) => e.stopPropagation()}
+                placeholder="Webhook URL"
+                value={settings.webhookUrl}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   )

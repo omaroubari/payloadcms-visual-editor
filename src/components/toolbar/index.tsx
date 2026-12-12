@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { Annotation, PayloadCMSDocument, PendingAnnotation } from '../../types.js'
@@ -31,14 +31,15 @@ import {
 } from '../../utils/source-location.js'
 import {
   clearSessionId,
-  clearWireframeState,
   getStorageKey,
   loadAllAnnotations,
   loadAnnotations,
+  loadContentEdits,
   loadSessionId,
   loadToolbarHidden,
   saveAnnotations,
   saveAnnotationsWithSyncMarker,
+  saveContentEdits,
   saveSessionId,
   saveToolbarHidden,
 } from '../../utils/storage.js'
@@ -112,10 +113,7 @@ type SendState = {
 }
 
 type HoverInfo = {
-  element: string
   elementName: string
-  elementPath: string
-  payloadFieldPath?: null | string
   reactComponents?: null | string
   rect: DOMRect | null
 }
@@ -242,6 +240,25 @@ function deepElementFromPoint(x: number, y: number): HTMLElement | null {
   return element
 }
 
+function findAnnotationTarget({ boundingBox, isFixed }: Annotation): HTMLElement | null {
+  if (!boundingBox) {
+    return null
+  }
+
+  const { height, width, x, y } = boundingBox
+  const element = deepElementFromPoint(
+    x + width / 2,
+    y + height / 2 - (isFixed ? 0 : window.scrollY),
+  )
+  if (!element) {
+    return null
+  }
+
+  // A much smaller element is probably a child of the original target.
+  const rect = element.getBoundingClientRect()
+  return rect.width / width < 0.5 || rect.height / height < 0.5 ? null : element
+}
+
 function isElementFixed(element: HTMLElement): boolean {
   let current: HTMLElement | null = element
   while (current && current !== document.body) {
@@ -276,7 +293,7 @@ function isSameAnnotationElement(
     return left.fullPath === right.fullPath
   }
 
-  return left.elementPath === right.elementPath && left.payloadCMS.path === right.payloadCMS.path
+  return left.elementPath === right.elementPath && left.payloadCMS?.path === right.payloadCMS?.path
 }
 
 // =============================================================================
@@ -294,10 +311,13 @@ export type VisualEditorToolbarProps = {
   className?: string
   /** Whether to copy to clipboard when the copy button is clicked. Defaults to true. */
   copyToClipboard?: boolean
+  /** @deprecated Demo mode has been removed. */
   demoAnnotations?: DemoAnnotation[]
+  /** @deprecated Demo mode has been removed. */
   demoDelay?: number
   /** PayloadCMS document metadata. */
   documentInfo: PayloadCMSDocument
+  /** @deprecated Demo mode has been removed. */
   enableDemoMode?: boolean
   /** Server URL for sync (e.g., "http://localhost:4747"). If not provided, uses localStorage only. */
   endpoint?: string
@@ -329,10 +349,7 @@ export type VisualEditorToolbarProps = {
 export function VisualEditorToolbar({
   className: userClassName,
   copyToClipboard = true,
-  demoAnnotations,
-  demoDelay = 1000,
   documentInfo,
-  enableDemoMode = false,
   endpoint,
   onAnnotationAdd,
   onAnnotationDelete,
@@ -345,7 +362,8 @@ export function VisualEditorToolbar({
   webhookUrl,
 }: VisualEditorToolbarProps) {
   const [isActive, setIsActive] = useState(false)
-  const [annotations, setAnnotations] = useState<Annotation[]>([])
+  const [designAnnotations, setDesignAnnotations] = useState<Annotation[]>([])
+  const [contentEdits, setContentEdits] = useState<Annotation[]>([])
   const [showMarkers, setShowMarkers] = useState(true)
   const [isToolbarHidden, setIsToolbarHidden] = useState(() => loadToolbarHidden())
   const [isToolbarHiding, setIsToolbarHiding] = useState(false)
@@ -409,28 +427,19 @@ export function VisualEditorToolbar({
   const [mode, setMode] = useState<'annotate' | 'editCMS'>('editCMS')
   const isEditCmsMode = mode === 'editCMS'
   const isAnnotateMode = mode === 'annotate'
-
-  // Draw mode state
-  const [drawStrokes, setDrawStrokes] = useState<
-    Array<{ color: string; fixed: boolean; id: string; points: Array<{ x: number; y: number }> }>
-  >([])
-
-  const [hoveredDrawingIdx, setHoveredDrawingIdx] = useState<null | number>(null)
+  const annotations = isEditCmsMode ? contentEdits : designAnnotations
+  const setAnnotations = isEditCmsMode ? setContentEdits : setDesignAnnotations
+  const toggleAnnotationMode = useCallback(() => {
+    if (pendingAnnotation || sendState.state === 'sending') {
+      return
+    }
+    setHoverInfo(null)
+    setSettingsPage('main')
+    setMode((currentMode) => (currentMode === 'annotate' ? 'editCMS' : 'annotate'))
+  }, [pendingAnnotation, sendState.state])
 
   const [tooltipSessionActive, setTooltipSessionActive] = useState(false)
   const tooltipSessionTimerRef = useRef<null | ReturnType<typeof originalSetTimeout>>(null)
-
-  // Cmd+shift+click multi-select state
-  const [pendingMultiSelectElements, setPendingMultiSelectElements] = useState<
-    Array<{
-      element: HTMLElement
-      name: string
-      path: string
-      reactComponents?: string
-      rect: DOMRect
-    }>
-  >([])
-  const modifiersHeldRef = useRef({ cmd: false, shift: false })
 
   // Hide tooltips after button click until mouse leaves
   const hideTooltipsUntilMouseLeave = () => {
@@ -580,8 +589,14 @@ export function VisualEditorToolbar({
   useEffect(() => {
     setMounted(true)
     setScrollY(window.scrollY)
-    const stored = loadAnnotations<Annotation>(pathname)
-    setAnnotations(stored.filter(isRenderableAnnotation))
+    const stored = loadAnnotations(pathname).filter(isRenderableAnnotation)
+    setDesignAnnotations(stored.filter((annotation) => !annotation.payloadCMS?.path))
+    const edits = loadContentEdits(pathname)
+    const storedEditIds = new Set(edits.map((edit) => edit.id))
+    setContentEdits([
+      ...edits,
+      ...stored.filter((edit) => edit.payloadCMS?.path && !storedEditIds.has(edit.id)),
+    ])
 
     // Trigger entrance animation only on first load (not on SPA navigation)
     if (!hasPlayedEntranceAnimation) {
@@ -671,8 +686,9 @@ export function VisualEditorToolbar({
             // 2. Annotations synced to a different session
             // 3. Annotations marked as synced to THIS session but missing from server
             //    (handles server-side deletion)
-            const allLocalAnnotations = loadAnnotations<Annotation>(pathname)
-            const serverIds = new Set(session.annotations.map((a) => a.id))
+            const allLocalAnnotations = loadAnnotations(pathname).filter((a) => !a.payloadCMS?.path)
+            const serverAnnotations = session.annotations.filter((a) => !a.payloadCMS?.path)
+            const serverIds = new Set(serverAnnotations.map((a) => a.id))
             const localToMerge = allLocalAnnotations.filter((a) => {
               // If it exists on server, don't re-upload
               if (serverIds.has(a.id)) {
@@ -706,18 +722,18 @@ export function VisualEditorToolbar({
               })
 
               // Mark merged annotations as synced
-              const allAnnotations = [...session.annotations, ...syncedAnnotations]
-              setAnnotations(allAnnotations.filter(isRenderableAnnotation))
+              const allAnnotations = [...serverAnnotations, ...syncedAnnotations]
+              setDesignAnnotations(allAnnotations.filter(isRenderableAnnotation))
               saveAnnotationsWithSyncMarker(
                 pathname,
                 allAnnotations.filter(isRenderableAnnotation),
                 session.id,
               )
             } else {
-              setAnnotations(session.annotations.filter(isRenderableAnnotation))
+              setDesignAnnotations(serverAnnotations.filter(isRenderableAnnotation))
               saveAnnotationsWithSyncMarker(
                 pathname,
-                session.annotations.filter(isRenderableAnnotation),
+                serverAnnotations.filter(isRenderableAnnotation),
                 session.id,
               )
             }
@@ -749,7 +765,7 @@ export function VisualEditorToolbar({
           for (const [pagePath, annotations] of allAnnotations) {
             // Filter to only unsynced annotations
             const unsyncedAnnotations = annotations.filter(
-              (a) => !(a as { _syncedTo?: string } & Annotation)._syncedTo,
+              (a) => !a.payloadCMS?.path && !a._syncedTo,
             )
             if (unsyncedAnnotations.length === 0) {
               continue
@@ -788,19 +804,21 @@ export function VisualEditorToolbar({
                   const renderableSyncedAnnotations =
                     syncedAnnotations.filter(isRenderableAnnotation)
 
-                  // Save with sync marker
-                  saveAnnotationsWithSyncMarker(
-                    pagePath,
-                    renderableSyncedAnnotations,
-                    targetSession.id,
-                  )
-
+                  const originalIds = new Set(unsyncedAnnotations.map((a) => a.id))
                   if (isCurrentPage) {
-                    const originalIds = new Set(unsyncedAnnotations.map((a) => a.id))
-                    setAnnotations((prev) => {
+                    setDesignAnnotations((prev) => {
                       const newDuringSync = prev.filter((a) => !originalIds.has(a.id))
                       return [...renderableSyncedAnnotations, ...newDuringSync]
                     })
+                  } else {
+                    const retained = loadAnnotations(pagePath).filter((a) => !originalIds.has(a.id))
+                    saveAnnotations(pagePath, [
+                      ...retained,
+                      ...renderableSyncedAnnotations.map((a) => ({
+                        ...a,
+                        _syncedTo: targetSession.id,
+                      })),
+                    ])
                   }
                 } catch (err) {
                   console.warn(`[Agentation] Failed to sync annotations for ${pagePath}:`, err)
@@ -836,7 +854,7 @@ export function VisualEditorToolbar({
       // Sync any local annotations that aren't on the server
       const syncLocalAnnotations = async () => {
         try {
-          const localAnnotations = loadAnnotations<Annotation>(pathname)
+          const localAnnotations = loadAnnotations(pathname).filter((a) => !a.payloadCMS?.path)
           if (localAnnotations.length === 0) {
             return
           }
@@ -852,7 +870,7 @@ export function VisualEditorToolbar({
             // Try to get existing session
             try {
               const session = await getSession(endpoint, sessionId)
-              serverAnnotations = session.annotations
+              serverAnnotations = session.annotations.filter((a) => !a.payloadCMS?.path)
             } catch {
               // Session doesn't exist anymore, create new one
               sessionId = null
@@ -893,7 +911,7 @@ export function VisualEditorToolbar({
             // Update local state with server + synced annotations
             const allAnnotations = [...serverAnnotations, ...syncedAnnotations]
             const renderableAnnotations = allAnnotations.filter(isRenderableAnnotation)
-            setAnnotations(renderableAnnotations)
+            setDesignAnnotations(renderableAnnotations)
             saveAnnotationsWithSyncMarker(pathname, renderableAnnotations, sessionId)
           }
         } catch (err) {
@@ -943,107 +961,39 @@ export function VisualEditorToolbar({
     }
   }, [])
 
-  // Save annotations (preserving sync markers if connected to a session)
   useEffect(() => {
-    if (mounted && annotations.length > 0) {
+    if (mounted) {
+      saveContentEdits(pathname, contentEdits)
+    }
+  }, [contentEdits, mounted, pathname])
+
+  // Save design annotations with their session markers.
+  useEffect(() => {
+    if (mounted && designAnnotations.length > 0) {
       if (currentSessionId) {
         // Connected to session - save with sync marker to prevent re-upload on refresh
-        saveAnnotationsWithSyncMarker(pathname, annotations, currentSessionId)
+        saveAnnotationsWithSyncMarker(pathname, designAnnotations, currentSessionId)
       } else {
         // Not connected - save without markers (will sync when connected)
-        saveAnnotations(pathname, annotations)
+        saveAnnotations(pathname, designAnnotations)
       }
-    } else if (mounted && annotations.length === 0) {
+    } else if (mounted && designAnnotations.length === 0) {
       localStorage.removeItem(getStorageKey(pathname))
     }
-  }, [annotations, pathname, mounted, currentSessionId])
-
-  // Visually move/resize original DOM elements to match rearrange state.
-  // Lives here (not in RearrangeOverlay) so transforms persist across sub-mode
-  // switches (rearrange ↔ add) and animate back when layout mode exits.
-  type MovedEntry = {
-    ancestors: { el: HTMLElement; overflow: string }[]
-    el: HTMLElement
-    origStyles: {
-      display: string
-      opacity: string
-      position: string
-      transform: string
-      transformOrigin: string
-      zIndex: string
-    }
-  }
-  const rearrangeMovedEls = useRef<Map<string, MovedEntry>>(new Map())
-  useLayoutEffect(() => {
-    const active = new Set<string>()
-
-    // Restore elements that are no longer captured or layout mode exited
-    for (const [id, entry] of rearrangeMovedEls.current) {
-      if (!active.has(id)) {
-        const { ancestors, el, origStyles } = entry
-        el.style.transition =
-          'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1)'
-        el.style.transform = origStyles.transform
-        el.style.transformOrigin = origStyles.transformOrigin
-        el.style.opacity = origStyles.opacity
-        el.style.position = origStyles.position
-        el.style.zIndex = origStyles.zIndex
-        rearrangeMovedEls.current.delete(id)
-        originalSetTimeout(() => {
-          el.style.transition = ''
-          el.style.display = origStyles.display
-          for (const a of ancestors) {
-            a.el.style.overflow = a.overflow
-          }
-        }, 450)
-      }
-    }
-  }, [isActive])
-
-  // Clean up all moved elements on unmount — animate back to original positions
-  useEffect(() => {
-    const rearrangeMovedElsCopy = rearrangeMovedEls.current
-    return () => {
-      for (const [, entry] of rearrangeMovedElsCopy) {
-        const { ancestors, el, origStyles } = entry
-        el.style.transition =
-          'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1)'
-        el.style.transform = origStyles.transform
-        el.style.transformOrigin = origStyles.transformOrigin
-        el.style.opacity = origStyles.opacity
-        el.style.position = origStyles.position
-        el.style.zIndex = origStyles.zIndex
-        // Clean up transition + display + ancestors after animation completes
-        originalSetTimeout(() => {
-          el.style.transition = ''
-          el.style.display = origStyles.display
-          for (const a of ancestors) {
-            a.el.style.overflow = a.overflow
-          }
-        }, 450)
-      }
-      rearrangeMovedEls.current.clear()
-    }
-  }, [])
+  }, [designAnnotations, pathname, mounted, currentSessionId])
 
   // Deactivate toolbar
   const deactivate = useCallback(() => {
     setIsActive(false)
   }, [])
 
-  // Create pending annotation from cmd+shift+click multi-select
-  //removed
-
   // Reset state when deactivating
   useEffect(() => {
     if (!isActive) {
       setPendingAnnotation(null)
-      setPendingAnnotation(null)
       setEditingTargetElement(null)
       setHoverInfo(null)
       setShowSettings(false) // Close settings when toolbar closes
-      // Clear multi-select removed
-      modifiersHeldRef.current = { cmd: false, shift: false } // Reset modifier tracking
     }
   }, [isActive])
 
@@ -1119,14 +1069,6 @@ export function VisualEditorToolbar({
     }
   }, [isActive])
 
-  // Cursor change when hovering a drawing stroke (both draw mode and normal mode)
-  useEffect(() => {
-    if (hoveredDrawingIdx !== null && isActive) {
-      document.documentElement.setAttribute('data-drawing-hover', '')
-      return () => document.documentElement.removeAttribute('data-drawing-hover')
-    }
-  }, [hoveredDrawingIdx, isActive])
-
   // Handle mouse move
   useEffect(() => {
     if (!isActive || pendingAnnotation?.state === 'pending') {
@@ -1147,17 +1089,19 @@ export function VisualEditorToolbar({
         return
       }
 
-      const payloadField = identifyPayloadField(elementUnder)
-      const { name, elementName, path, reactComponents } = identifyElementWithReact(
+      const payloadField = isEditCmsMode ? identifyPayloadField(elementUnder) : undefined
+      if (isEditCmsMode && !payloadField) {
+        setHoverInfo(null)
+        return
+      }
+      const { elementName, reactComponents } = identifyElementWithReact(
         elementUnder,
         effectiveReactMode,
       )
       const rect = elementUnder.getBoundingClientRect()
 
       setHoverInfo({
-        element: name,
         elementName: payloadField?.name ?? elementName,
-        elementPath: path,
         reactComponents,
         rect,
       })
@@ -1166,41 +1110,13 @@ export function VisualEditorToolbar({
 
     document.addEventListener('mousemove', handleMouseMove)
     return () => document.removeEventListener('mousemove', handleMouseMove)
-  }, [isActive, pendingAnnotation, effectiveReactMode, drawStrokes])
+  }, [isActive, pendingAnnotation, effectiveReactMode, isEditCmsMode])
 
-  // Start editing an annotation (right-click or click on drawing stroke)
   const startEditAnnotation = useCallback((annotation: Annotation) => {
     setPendingAnnotation({ ...annotation, state: 'edit' })
     setHoveredMarkerId(null)
     setHoveredTargetElement(null)
-
-    // Try to find elements at the annotation's position(s) for live tracking (removed multi support)
-    if (annotation.boundingBox) {
-      // Single element
-      const bb = annotation.boundingBox
-      const centerX = bb.x + bb.width / 2
-      // Convert document coords to viewport coords (unless fixed)
-      const centerY = annotation.isFixed
-        ? bb.y + bb.height / 2
-        : bb.y + bb.height / 2 - window.scrollY
-      const el = deepElementFromPoint(centerX, centerY)
-
-      // Validate found element's size roughly matches stored bounding box
-      if (el) {
-        const elRect = el.getBoundingClientRect()
-        const widthRatio = elRect.width / bb.width
-        const heightRatio = elRect.height / bb.height
-        if (widthRatio < 0.5 || heightRatio < 0.5) {
-          setEditingTargetElement(null)
-        } else {
-          setEditingTargetElement(el)
-        }
-      } else {
-        setEditingTargetElement(null)
-      }
-    } else {
-      setEditingTargetElement(null)
-    }
+    setEditingTargetElement(findAnnotationTarget(annotation))
   }, [])
 
   // Handle click
@@ -1223,9 +1139,9 @@ export function VisualEditorToolbar({
         return
       }
 
-      const payloadField = identifyPayloadField(target)
+      const payloadField = isEditCmsMode ? identifyPayloadField(target) : undefined
 
-      if (!payloadField?.path) {
+      if (isEditCmsMode && !payloadField?.path) {
         return
       }
 
@@ -1264,7 +1180,7 @@ export function VisualEditorToolbar({
         selectedText = selection.toString().trim().slice(0, 500)
       }
 
-      const path = payloadField.path ?? reactPath
+      const path = payloadField?.path ?? reactPath
       const fullPath = getFullElementPath(elementUnder)
       const existingAnnotation = isEditCmsMode
         ? annotations.find((annotation) =>
@@ -1327,10 +1243,7 @@ export function VisualEditorToolbar({
         isFixed,
         nearbyElements: getNearbyElements(elementUnder),
         nearbyText: getNearbyText(elementUnder),
-        payloadCMS: {
-          path,
-          value: 'value',
-        },
+        ...(payloadField ? { payloadCMS: { path: payloadField.path, value: '' } } : {}),
         reactComponents: reactComponents ?? undefined,
         selectedText,
         sourceFile: detectSourceFile(elementUnder),
@@ -1354,7 +1267,6 @@ export function VisualEditorToolbar({
     startEditAnnotation,
     settings.blockInteractions,
     effectiveReactMode,
-    pendingMultiSelectElements,
   ])
 
   // Fire webhook for annotation events - returns true on success, false on failure
@@ -1403,7 +1315,7 @@ export function VisualEditorToolbar({
       const newAnnotation: Annotation = {
         ...baseAnnotation,
         // Protocol fields for server sync
-        ...(endpoint && currentSessionId
+        ...(isAnnotateMode && endpoint && currentSessionId
           ? {
               sessionId: currentSessionId,
               status: 'pending' as const,
@@ -1426,15 +1338,6 @@ export function VisualEditorToolbar({
         )
 
         onAnnotationUpdate?.(updatedAnnotation)
-        void fireWebhook('annotation.update', { annotation: updatedAnnotation })
-
-        if (endpoint) {
-          updateAnnotationOnServer(endpoint, existingAnnotation.id, {
-            comment,
-          }).catch((error) => {
-            console.warn('[Agentation] Failed to update annotation on server:', error)
-          })
-        }
 
         setPendingExiting(true)
         originalSetTimeout(() => {
@@ -1459,7 +1362,9 @@ export function VisualEditorToolbar({
 
       // Fire callback
       onAnnotationAdd?.(newAnnotation)
-      void fireWebhook('annotation.add', { annotation: newAnnotation })
+      if (isAnnotateMode) {
+        void fireWebhook('annotation.add', { annotation: newAnnotation })
+      }
 
       // Animate out the pending annotation UI
       setPendingExiting(true)
@@ -1471,7 +1376,7 @@ export function VisualEditorToolbar({
       window.getSelection()?.removeAllRanges()
 
       // Sync to server (non-blocking, but update local ID with server's ID)
-      if (endpoint && currentSessionId) {
+      if (isAnnotateMode && endpoint && currentSessionId) {
         syncAnnotation(endpoint, currentSessionId, newAnnotation)
           .then((serverAnnotation) => {
             // Update local annotation with server-assigned ID
@@ -1498,7 +1403,9 @@ export function VisualEditorToolbar({
     [
       pendingAnnotation,
       isEditCmsMode,
+      isAnnotateMode,
       annotations,
+      setAnnotations,
       onAnnotationAdd,
       onAnnotationUpdate,
       fireWebhook,
@@ -1539,11 +1446,13 @@ export function VisualEditorToolbar({
       // Fire callback
       if (deletedAnnotation) {
         onAnnotationDelete?.(deletedAnnotation)
-        fireWebhook('annotation.delete', { annotation: deletedAnnotation })
+        if (isAnnotateMode) {
+          void fireWebhook('annotation.delete', { annotation: deletedAnnotation })
+        }
       }
 
       // Sync delete to server (non-blocking)
-      if (endpoint) {
+      if (isAnnotateMode && endpoint) {
         deleteAnnotationFromServer(endpoint, id).catch((error) => {
           console.warn('[Agentation] Failed to delete annotation from server:', error)
         })
@@ -1566,65 +1475,24 @@ export function VisualEditorToolbar({
         }
       }, 150)
     },
-    [annotations, pendingAnnotation, onAnnotationDelete, fireWebhook, endpoint],
+    [
+      annotations,
+      setAnnotations,
+      pendingAnnotation,
+      onAnnotationDelete,
+      fireWebhook,
+      endpoint,
+      isAnnotateMode,
+    ],
   )
 
-  // Handle marker hover - finds element(s) for live position tracking
   const handleMarkerHover = useCallback((annotation: Annotation | null) => {
-    if (!annotation) {
-      setHoveredMarkerId(null)
-      setHoveredTargetElement(null)
-
-      return
-    }
-
-    setHoveredMarkerId(annotation.id)
-
-    // Find elements at the annotation's position(s) for live tracking
-    if (annotation.elementBoundingBoxes?.length) {
-      // Cmd+shift+click: find element at each bounding box center
-      const elements: HTMLElement[] = []
-      for (const bb of annotation.elementBoundingBoxes) {
-        const centerX = bb.x + bb.width / 2
-        const centerY = bb.y + bb.height / 2 - window.scrollY
-        // Use elementsFromPoint to look through the marker if it's covering
-        const allEls = document.elementsFromPoint(centerX, centerY)
-        const el = allEls.find(
-          (e) => !e.closest('[data-annotation-marker]') && !e.closest('[data-agentation-root]'),
-        ) as HTMLElement | undefined
-        if (el) {
-          elements.push(el)
-        }
-      }
-
-      setHoveredTargetElement(null)
-    } else if (annotation.boundingBox) {
-      // Single element
-      const bb = annotation.boundingBox
-      const centerX = bb.x + bb.width / 2
-      const centerY = annotation.isFixed
-        ? bb.y + bb.height / 2
-        : bb.y + bb.height / 2 - window.scrollY
-      const el = deepElementFromPoint(centerX, centerY)
-
-      // Validate found element's size roughly matches stored bounding box
-      // (prevents using wrong child element when clicking center of a container)
-      if (el) {
-        const elRect = el.getBoundingClientRect()
-        const widthRatio = elRect.width / bb.width
-        const heightRatio = elRect.height / bb.height
-        // If found element is much smaller than stored, it's probably a child - don't use it
-        if (widthRatio < 0.5 || heightRatio < 0.5) {
-          setHoveredTargetElement(null)
-        } else {
-          setHoveredTargetElement(el)
-        }
-      } else {
-        setHoveredTargetElement(null)
-      }
-    } else {
-      setHoveredTargetElement(null)
-    }
+    setHoveredMarkerId(annotation?.id ?? null)
+    setHoveredTargetElement(
+      annotation && !annotation.elementBoundingBoxes?.length
+        ? findAnnotationTarget(annotation)
+        : null,
+    )
   }, [])
 
   // Update annotation (edit mode submit)
@@ -1634,7 +1502,14 @@ export function VisualEditorToolbar({
         return
       }
 
-      const updatedAnnotation = { ...pendingAnnotation, comment: newComment }
+      const { state: _state, ...annotation } = pendingAnnotation
+      const updatedAnnotation: Annotation = {
+        ...annotation,
+        comment: newComment,
+        ...(annotation.payloadCMS
+          ? { payloadCMS: { ...annotation.payloadCMS, value: newComment } }
+          : {}),
+      }
 
       setAnnotations((prev) =>
         prev.map((a) => (a.id === pendingAnnotation.id ? updatedAnnotation : a)),
@@ -1642,10 +1517,12 @@ export function VisualEditorToolbar({
 
       // Fire callback
       onAnnotationUpdate?.(updatedAnnotation)
-      void fireWebhook('annotation.update', { annotation: updatedAnnotation })
+      if (isAnnotateMode) {
+        void fireWebhook('annotation.update', { annotation: updatedAnnotation })
+      }
 
       // Sync update to server (non-blocking)
-      if (endpoint) {
+      if (isAnnotateMode && endpoint) {
         updateAnnotationOnServer(endpoint, pendingAnnotation.id, {
           comment: newComment,
         }).catch((error) => {
@@ -1662,7 +1539,7 @@ export function VisualEditorToolbar({
         setEditExiting(false)
       }, 150)
     },
-    [pendingAnnotation, onAnnotationUpdate, fireWebhook, endpoint],
+    [pendingAnnotation, setAnnotations, onAnnotationUpdate, fireWebhook, endpoint, isAnnotateMode],
   )
 
   // Cancel editing with exit animation
@@ -1686,10 +1563,12 @@ export function VisualEditorToolbar({
 
     // Fire callback with all annotations before clearing
     onAnnotationsClear?.(annotations)
-    void fireWebhook('annotations.clear', { annotations })
+    if (isAnnotateMode) {
+      void fireWebhook('annotations.clear', { annotations })
+    }
 
     // Sync deletions to server (non-blocking)
-    if (endpoint) {
+    if (isAnnotateMode && endpoint) {
       void Promise.all(
         annotations.map((a) =>
           deleteAnnotationFromServer(endpoint, a.id).catch((error) => {
@@ -1701,23 +1580,27 @@ export function VisualEditorToolbar({
 
     setIsClearing(true)
 
-    // Clear draw strokes
-    setDrawStrokes([])
-
-    clearWireframeState(pathname)
-
+    const clearedIds = new Set(annotations.map(({ id }) => id))
     const totalAnimationTime = count * 30 + 200
     originalSetTimeout(() => {
-      setAnnotations([])
-      setAnimatedMarkers(new Set()) // Reset animated markers
-      localStorage.removeItem(getStorageKey(pathname))
+      setAnnotations((previous) => previous.filter(({ id }) => !clearedIds.has(id)))
+      setAnimatedMarkers((previous) => new Set([...previous].filter((id) => !clearedIds.has(id))))
       setIsClearing(false)
     }, totalAnimationTime)
-  }, [pathname, annotations, onAnnotationsClear, fireWebhook, endpoint])
+  }, [annotations, setAnnotations, onAnnotationsClear, fireWebhook, endpoint, isAnnotateMode])
+
+  const formatFeedback = useCallback(() => {
+    const { hash, pathname, search } = window.location
+    const displayUrl = pathname + search + hash
+    return (
+      generateOutput(annotations, displayUrl, settings.outputDetail) ||
+      `## Page Feedback: ${displayUrl}\n`
+    )
+  }, [annotations, settings.outputDetail])
 
   // Copy output
   const copyOutput = useCallback(async () => {
-    const output: string = ''
+    const output = formatFeedback()
 
     if (copyToClipboard) {
       try {
@@ -1736,18 +1619,11 @@ export function VisualEditorToolbar({
     if (settings.autoClearAfterCopy) {
       originalSetTimeout(() => clearAll(), 500)
     }
-  }, [settings.autoClearAfterCopy, clearAll, copyToClipboard, onCopy])
+  }, [settings.autoClearAfterCopy, clearAll, copyToClipboard, formatFeedback, onCopy])
 
   // Send to webhook
   const sendToWebhook = useCallback(async () => {
-    const displayUrl =
-      typeof window !== 'undefined'
-        ? window.location.pathname + window.location.search + window.location.hash
-        : pathname
-    let output = generateOutput(annotations, displayUrl, settings.outputDetail)
-    if (!output) {
-      output = `## Page Feedback: ${displayUrl}\n`
-    }
+    const output = formatFeedback()
 
     // Fire onSubmit callback
     if (onSubmit) {
@@ -1772,31 +1648,20 @@ export function VisualEditorToolbar({
     if (success && settings.autoClearAfterCopy) {
       originalSetTimeout(() => clearAll(), 500)
     }
-  }, [
-    onSubmit,
-    fireWebhook,
-    annotations,
-
-    pathname,
-    settings.outputDetail,
-
-    settings.autoClearAfterCopy,
-    clearAll,
-  ])
+  }, [onSubmit, fireWebhook, annotations, formatFeedback, settings.autoClearAfterCopy, clearAll])
 
   // Send to Payload
   const sendToPayload = useCallback(
     async (action: 'publish' | 'save' | null) => {
-      const patches = generatePatches(annotations)
-      const output = JSON.stringify(annotations)
+      const patches = generatePatches(contentEdits)
       const requestAction = hasDrafts ? action : 'save'
-      if (!output) {
+      if (patches.length === 0) {
         return
       }
 
       // Fire onSubmit callback
       if (onSubmit) {
-        onSubmit(output, annotations)
+        onSubmit(JSON.stringify(contentEdits), contentEdits)
       }
 
       // Start sending (arrow fades)
@@ -1835,12 +1700,13 @@ export function VisualEditorToolbar({
           window.location.reload()
         }, 2500)
 
-        // Keep annotations after draft saves so users can still publish the same changes.
-        if (requestAction === 'publish' && settings.autoClearAfterCopy) {
-          originalSetTimeout(() => clearAll(), 500)
+        // Draft saves keep edits queued so the same changes can still be published.
+        if (requestAction === 'publish' || !hasDrafts) {
+          const submittedEdits = new Set(contentEdits)
+          setContentEdits((currentEdits) =>
+            currentEdits.filter((edit) => !submittedEdits.has(edit)),
+          )
         }
-
-        // originalSetTimeout(() => window.location.reload(), 600)
       } catch (error) {
         console.warn('Failed to send visual editor patches:', error)
         setSendState({ state: 'failed' })
@@ -1849,15 +1715,7 @@ export function VisualEditorToolbar({
         }, 2500)
       }
     },
-    [
-      onSubmit,
-      annotations,
-      documentInfo.id,
-      documentInfo.collection,
-      hasDrafts,
-      settings.autoClearAfterCopy,
-      clearAll,
-    ],
+    [onSubmit, contentEdits, documentInfo.id, documentInfo.collection, hasDrafts],
   )
 
   // Toolbar dragging - mousemove and mouseup
@@ -2001,6 +1859,9 @@ export function VisualEditorToolbar({
     return () => window.removeEventListener('resize', constrainPosition)
   }, [toolbarPosition, isActive, connectionStatus])
 
+  const hasAnnotations = annotations.length > 0
+  const hasValidWebhook = isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl ?? '')
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -2009,19 +1870,10 @@ export function VisualEditorToolbar({
       const isTyping =
         target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
 
-      if (e.key === 'Escape') {
-        // Reset mode first
-        setMode('editCMS')
-        // Clear multi-select if active
-        if (pendingMultiSelectElements.length > 0) {
-          setPendingMultiSelectElements([])
-          return
-        }
-        if (pendingAnnotation?.state === 'pending') {
-          // Let popup handle
-        } else if (isActive) {
+      if (e.key === 'Escape' && !pendingAnnotation) {
+        if (isActive) {
           hideTooltipsUntilMouseLeave()
-          setIsActive(false)
+          deactivate()
         }
       }
 
@@ -2042,16 +1894,18 @@ export function VisualEditorToolbar({
         return
       }
 
-      // "P" to toggle pause/freeze
-      if (e.key === 'p' || e.key === 'P') {
+      // "P" toggles annotation mode while the toolbar is open.
+      if (isActive && (e.key === 'p' || e.key === 'P')) {
         e.preventDefault()
-        hideTooltipsUntilMouseLeave()
-        setMode('editCMS')
+        if (!e.repeat) {
+          hideTooltipsUntilMouseLeave()
+          toggleAnnotationMode()
+        }
       }
 
       // "H" to toggle marker visibility
       if (e.key === 'h' || e.key === 'H') {
-        if (annotations.length > 0) {
+        if (hasAnnotations) {
           e.preventDefault()
           hideTooltipsUntilMouseLeave()
           setShowMarkers((prev) => !prev)
@@ -2060,7 +1914,7 @@ export function VisualEditorToolbar({
 
       // "C" to copy output
       if (e.key === 'c' || e.key === 'C') {
-        if (annotations.length > 0) {
+        if (hasAnnotations) {
           e.preventDefault()
           hideTooltipsUntilMouseLeave()
           void copyOutput()
@@ -2069,7 +1923,7 @@ export function VisualEditorToolbar({
 
       // "X" to clear all
       if (e.key === 'x' || e.key === 'X') {
-        if (annotations.length > 0) {
+        if (hasAnnotations) {
           e.preventDefault()
           hideTooltipsUntilMouseLeave()
           clearAll()
@@ -2077,9 +1931,8 @@ export function VisualEditorToolbar({
       }
 
       // "S" to send annotations
-      if (e.key === 's' || e.key === 'S') {
-        const hasValidWebhook = isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl || '')
-        if (annotations.length > 0 && hasValidWebhook && sendState.state === 'idle') {
+      if (isAnnotateMode && (e.key === 's' || e.key === 'S')) {
+        if (hasAnnotations && hasValidWebhook && sendState.state === 'idle') {
           e.preventDefault()
           hideTooltipsUntilMouseLeave()
           void sendToWebhook()
@@ -2093,14 +1946,14 @@ export function VisualEditorToolbar({
     isActive,
     deactivate,
     pendingAnnotation,
-    annotations.length,
-    settings.webhookUrl,
-    webhookUrl,
+    hasAnnotations,
+    hasValidWebhook,
+    isAnnotateMode,
     sendState,
     sendToWebhook,
     copyOutput,
     clearAll,
-    pendingMultiSelectElements,
+    toggleAnnotationMode,
   ])
 
   if (!mounted) {
@@ -2110,15 +1963,16 @@ export function VisualEditorToolbar({
     return null
   }
 
-  const hasAnnotations = annotations.length > 0
-  // const webhookButtonState = activePayloadAction ? 'idle' : sendState
   const webhookButtonState = sendState.state
 
   // Filter annotations for rendering (exclude exiting ones from normal flow)
   const visibleAnnotations = annotations.filter(
     (a) => !exitingMarkers.has(a.id) && a.kind !== 'placement' && a.kind !== 'rearrange',
   )
-  const hasVisibleAnnotations = visibleAnnotations.length > 0
+  const indexedAnnotations = visibleAnnotations.map((annotation, globalIndex) => ({
+    annotation,
+    globalIndex,
+  }))
   const exitingAnnotationsList = annotations.filter((a) => exitingMarkers.has(a.id))
 
   // Helper function to calculate viewport-aware tooltip positioning
@@ -2189,7 +2043,8 @@ export function VisualEditorToolbar({
       >
         {/* Morphing container */}
         <div
-          className={`${styles.toolbarContainer} ${isActive ? styles.expanded : styles.collapsed} ${showEntranceAnimation ? styles.entrance : ''} ${isToolbarHiding ? styles.hiding : ''} ${!settings.webhooksEnabled && (isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl || '')) ? styles.serverConnected : ''}`}
+          aria-label={!isActive ? 'Start feedback mode' : undefined}
+          className={`${styles.toolbarContainer} ${isActive ? styles.expanded : styles.collapsed} ${showEntranceAnimation ? styles.entrance : ''} ${isToolbarHiding ? styles.hiding : ''} ${!settings.webhooksEnabled && hasValidWebhook ? styles.serverConnected : ''}`}
           onClick={
             !isActive
               ? (e) => {
@@ -2203,7 +2058,16 @@ export function VisualEditorToolbar({
                 }
               : undefined
           }
-          onKeyDown={() => {}}
+          onKeyDown={
+            !isActive
+              ? (e) => {
+                  if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    setIsActive(true)
+                  }
+                }
+              : undefined
+          }
           onMouseDown={handleToolbarMouseDown}
           role={!isActive ? 'button' : undefined}
           style={{
@@ -2215,7 +2079,7 @@ export function VisualEditorToolbar({
           {/* Toggle content - visible when collapsed */}
           <div className={`${styles.toggleContent} ${!isActive ? styles.visible : styles.hidden}`}>
             <IconListSparkle size={24} />
-            {hasVisibleAnnotations && (
+            {visibleAnnotations.length > 0 && (
               <span
                 className={`${styles.badge} ${isActive ? styles.fadeOut : ''} ${showEntranceAnimation ? styles.entrance : ''}`}
               >
@@ -2245,18 +2109,21 @@ export function VisualEditorToolbar({
             >
               <button
                 className={`${styles.controlButton} `}
+                aria-label="Annotate mode"
+                aria-pressed={isAnnotateMode}
                 data-active={isAnnotateMode}
+                disabled={Boolean(pendingAnnotation) || sendState.state === 'sending'}
                 onClick={(e) => {
                   e.stopPropagation()
                   hideTooltipsUntilMouseLeave()
-                  setMode((prev) => (prev === 'annotate' ? 'editCMS' : 'annotate'))
+                  toggleAnnotationMode()
                 }}
                 type="button"
               >
                 <IconEdit size={24} />
               </button>
               <span className={styles.buttonTooltip}>
-                {isAnnotateMode ? 'Exit annotate mode' : 'Annotate mode'}
+                {isAnnotateMode ? 'Content edit mode' : 'Annotate mode'}
                 <span className={styles.shortcut}>P</span>
               </span>
             </div>
@@ -2374,25 +2241,19 @@ export function VisualEditorToolbar({
             ) : (
               <div
                 className={`${styles.buttonWrapper}
-                  ${styles.sendButtonWrapper} ${isActive && !settings.webhooksEnabled && (isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl || '')) ? styles.sendButtonVisible : styles.sendButtonHidden}`}
+                  ${styles.sendButtonWrapper} ${isActive && !settings.webhooksEnabled && hasValidWebhook ? styles.sendButtonVisible : ''}`}
                 id="submit"
               >
                 <button
                   className={`${styles.controlButton} ${webhookButtonState === 'sent' || webhookButtonState === 'failed' ? styles.statusShowing : ''}`}
                   data-no-hover={webhookButtonState === 'sent' || webhookButtonState === 'failed'}
-                  disabled={
-                    !hasAnnotations ||
-                    (!isValidUrl(settings.webhookUrl) && !isValidUrl(webhookUrl || '')) ||
-                    webhookButtonState === 'sending'
-                  }
+                  disabled={!hasAnnotations || !hasValidWebhook || webhookButtonState === 'sending'}
                   onClick={(e) => {
                     e.stopPropagation()
                     hideTooltipsUntilMouseLeave()
                     void sendToWebhook()
                   }}
-                  tabIndex={
-                    isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl || '') ? 0 : -1
-                  }
+                  tabIndex={hasValidWebhook ? 0 : -1}
                   type="button"
                 >
                   <IconSendArrow size={24} state={webhookButtonState} />
@@ -2413,7 +2274,6 @@ export function VisualEditorToolbar({
                 onClick={(e) => {
                   e.stopPropagation()
                   hideTooltipsUntilMouseLeave()
-                  setMode('editCMS')
                   setShowSettings(!showSettings)
                 }}
                 type="button"
@@ -2460,11 +2320,10 @@ export function VisualEditorToolbar({
             </div>
           </div>
 
-          {/* layout mode Palette - removed */}
-
           <SettingsPanel
             connectionStatus={connectionStatus}
             endpoint={endpoint}
+            isAnnotateMode={isAnnotateMode}
             isDarkMode={isDarkMode}
             isDevMode={isDevMode}
             isVisible={showSettingsVisible}
@@ -2478,95 +2337,58 @@ export function VisualEditorToolbar({
           />
         </div>
       </div>
-      {/* Blank canvas backdrop — stays mounted so opacity transition works on open/close - removed */}
-      {/* design mode overlay — passthrough when no component selected - removed*/}
-      {/* Rearrange overlay — always active alongside design overlay - removed*/}
-      {/* Draw canvas — outside overlay so it can fade on toolbar close - removed*/}
 
-      {/* Markers layer - normal scrolling markers */}
-      <div className={styles.markersLayer} data-feedback-toolbar>
-        {markersVisible &&
-          visibleAnnotations
-            .filter((a) => !a.isFixed)
-            .map((annotation, layerIndex, arr) => (
-              <AnnotationMarker
-                annotation={annotation}
-                globalIndex={visibleAnnotations.findIndex((a) => a.id === annotation.id)}
-                isAnimated={animatedMarkers.has(annotation.id)}
-                isClearing={isClearing}
-                isDeleting={deletingMarkerId === annotation.id}
-                isEditingAny={!!(pendingAnnotation?.state === 'edit')}
-                isExiting={markersExiting}
-                isHovered={!markersExiting && hoveredMarkerId === annotation.id}
-                key={annotation.id}
-                layerIndex={layerIndex}
-                layerSize={arr.length}
-                markerClickBehavior={settings.markerClickBehavior}
-                onClick={(a) =>
-                  settings.markerClickBehavior === 'delete'
-                    ? deleteAnnotation(a.id)
-                    : startEditAnnotation(a)
-                }
-                onContextMenu={startEditAnnotation}
-                onHoverEnter={(a) =>
-                  !markersExiting && a.id !== recentlyAddedIdRef.current && handleMarkerHover(a)
-                }
-                onHoverLeave={() => handleMarkerHover(null)}
-                renumberFrom={renumberFrom}
-                tooltipStyle={getTooltipPosition(annotation)}
-              />
-            ))}
-        {markersVisible &&
-          !markersExiting &&
-          exitingAnnotationsList
-            .filter((a) => !a.isFixed)
-            .map((a) => <ExitingMarker annotation={a} key={a.id} />)}
-      </div>
-      {/* Fixed markers layer */}
-      <div className={styles.fixedMarkersLayer} data-feedback-toolbar>
-        {markersVisible &&
-          visibleAnnotations
-            .filter((a) => a.isFixed)
-            .map((annotation, layerIndex, arr) => (
-              <AnnotationMarker
-                annotation={annotation}
-                globalIndex={visibleAnnotations.findIndex((a) => a.id === annotation.id)}
-                isAnimated={animatedMarkers.has(annotation.id)}
-                isClearing={isClearing}
-                isDeleting={deletingMarkerId === annotation.id}
-                isEditingAny={!!(pendingAnnotation?.state === 'edit')}
-                isExiting={markersExiting}
-                isHovered={!markersExiting && hoveredMarkerId === annotation.id}
-                key={annotation.id}
-                layerIndex={layerIndex}
-                layerSize={arr.length}
-                markerClickBehavior={settings.markerClickBehavior}
-                onClick={(a) =>
-                  settings.markerClickBehavior === 'delete'
-                    ? deleteAnnotation(a.id)
-                    : startEditAnnotation(a)
-                }
-                onContextMenu={startEditAnnotation}
-                onHoverEnter={(a) =>
-                  !markersExiting && a.id !== recentlyAddedIdRef.current && handleMarkerHover(a)
-                }
-                onHoverLeave={() => handleMarkerHover(null)}
-                renumberFrom={renumberFrom}
-                tooltipStyle={getTooltipPosition(annotation)}
-              />
-            ))}
-        {markersVisible &&
-          !markersExiting &&
-          exitingAnnotationsList
-            .filter((a) => a.isFixed)
-            .map((a) => <ExitingMarker annotation={a} fixed key={a.id} />)}
-      </div>
+      {/* Scrolling and fixed markers use different coordinate systems. */}
+      {[false, true].map((fixed) => (
+        <div
+          className={fixed ? styles.fixedMarkersLayer : styles.markersLayer}
+          data-feedback-toolbar
+          key={fixed ? 'fixed' : 'scrolling'}
+        >
+          {markersVisible &&
+            indexedAnnotations
+              .filter(({ annotation }) => Boolean(annotation.isFixed) === fixed)
+              .map(({ annotation, globalIndex }, layerIndex, layer) => (
+                <AnnotationMarker
+                  annotation={annotation}
+                  globalIndex={globalIndex}
+                  isAnimated={animatedMarkers.has(annotation.id)}
+                  isClearing={isClearing}
+                  isDeleting={deletingMarkerId === annotation.id}
+                  isEditingAny={!!(pendingAnnotation?.state === 'edit')}
+                  isExiting={markersExiting}
+                  isHovered={!markersExiting && hoveredMarkerId === annotation.id}
+                  key={annotation.id}
+                  layerIndex={layerIndex}
+                  layerSize={layer.length}
+                  markerClickBehavior={settings.markerClickBehavior}
+                  onClick={(a) =>
+                    settings.markerClickBehavior === 'delete'
+                      ? deleteAnnotation(a.id)
+                      : startEditAnnotation(a)
+                  }
+                  onContextMenu={startEditAnnotation}
+                  onHoverEnter={(a) =>
+                    !markersExiting && a.id !== recentlyAddedIdRef.current && handleMarkerHover(a)
+                  }
+                  onHoverLeave={() => handleMarkerHover(null)}
+                  renumberFrom={renumberFrom}
+                  tooltipStyle={getTooltipPosition(annotation)}
+                />
+              ))}
+          {markersVisible &&
+            !markersExiting &&
+            exitingAnnotationsList
+              .filter((a) => Boolean(a.isFixed) === fixed)
+              .map((a) => <ExitingMarker annotation={a} fixed={fixed} key={a.id} />)}
+        </div>
+      ))}
       {/* Interactive overlay */}
       {isActive && (
         <div
           className={styles.overlay}
           data-feedback-toolbar
-          style={pendingAnnotation || pendingAnnotation ? { zIndex: 99999 } : undefined}
+          style={pendingAnnotation ? { zIndex: 99999 } : undefined}
         >
           {/* Hover highlight */}
           {hoverInfo?.rect && pendingAnnotation?.state !== 'pending' && !isScrolling && (
@@ -2584,8 +2406,6 @@ export function VisualEditorToolbar({
             />
           )}
 
-          {/* Cmd+shift+click multi-select highlights (during selection, before releasing modifiers) - removed */}
-
           {/* Marker hover outline (shows bounding box of hovered annotation) */}
           {hoveredMarkerId &&
             pendingAnnotation?.state !== 'pending' &&
@@ -2594,9 +2414,6 @@ export function VisualEditorToolbar({
               if (!hoveredAnnotation?.boundingBox) {
                 return null
               }
-
-              // Render individual element boxes if available (cmd+shift+click multi-select)
-              //removed
 
               // Single element: use live position from hoveredTargetElement when available
               const rect =
@@ -2656,68 +2473,32 @@ export function VisualEditorToolbar({
           {/* Pending annotation marker + popup */}
           {pendingAnnotation?.state === 'pending' && (
             <>
-              {/* Show element/area outline while adding annotation */}
-              {pendingAnnotation.multiSelectElements?.length
-                ? // Cmd+shift+click multi-select: show individual boxes with live positions
-                  pendingAnnotation.multiSelectElements
-                    .filter((el) => document.contains(el))
-                    .map((el, index) => {
-                      const rect = el.getBoundingClientRect()
-                      return (
-                        <div
-                          className={`${styles.multiSelectOutline} ${pendingExiting ? styles.exit : styles.enter}`}
-                          key={`pending-multi-${index}`}
-                          style={{
-                            height: rect.height,
-                            left: rect.left,
-                            top: rect.top,
-                            width: rect.width,
-                          }}
-                        />
-                      )
-                    })
-                : // Single element or drag multi-select: show single box
-                  pendingAnnotation.targetElement &&
-                    document.contains(pendingAnnotation.targetElement)
-                  ? // Single-click: use live getBoundingClientRect for consistent positioning
-                    (() => {
-                      const rect = pendingAnnotation.targetElement.getBoundingClientRect()
-                      return (
-                        <div
-                          className={`${styles.singleSelectOutline} ${pendingExiting ? styles.exit : styles.enter}`}
-                          style={{
-                            backgroundColor:
-                              'color-mix(in srgb, var(--agentation-color-accent) 5%, transparent)',
-                            borderColor:
-                              'color-mix(in srgb, var(--agentation-color-accent) 60%, transparent)',
-                            height: rect.height,
-                            left: rect.left,
-                            top: rect.top,
-                            width: rect.width,
-                          }}
-                        />
-                      )
-                    })()
-                  : // Drag selection or fallback: use stored boundingBox
-                    pendingAnnotation.boundingBox && (
-                      <div
-                        className={`${pendingAnnotation.isMultiSelect ? styles.multiSelectOutline : styles.singleSelectOutline} ${pendingExiting ? styles.exit : styles.enter}`}
-                        style={{
-                          height: pendingAnnotation.boundingBox.height,
-                          left: pendingAnnotation.boundingBox.x,
-                          top: pendingAnnotation.boundingBox.y - scrollY,
-                          width: pendingAnnotation.boundingBox.width,
-                          ...(pendingAnnotation.isMultiSelect
-                            ? {}
-                            : {
-                                backgroundColor:
-                                  'color-mix(in srgb, var(--agentation-color-accent) 5%, transparent)',
-                                borderColor:
-                                  'color-mix(in srgb, var(--agentation-color-accent) 60%, transparent)',
-                              }),
-                        }}
-                      />
-                    )}
+              {(() => {
+                const target = pendingAnnotation.targetElement
+                const rect =
+                  target && document.contains(target) ? target.getBoundingClientRect() : null
+                const box = pendingAnnotation.boundingBox
+
+                if (!rect && !box) {
+                  return null
+                }
+
+                return (
+                  <div
+                    className={`${styles.singleSelectOutline} ${pendingExiting ? styles.exit : styles.enter}`}
+                    style={{
+                      backgroundColor:
+                        'color-mix(in srgb, var(--agentation-color-accent) 5%, transparent)',
+                      borderColor:
+                        'color-mix(in srgb, var(--agentation-color-accent) 60%, transparent)',
+                      height: rect?.height ?? box?.height,
+                      left: rect?.left ?? box?.x,
+                      top: rect?.top ?? (box?.y ?? 0) - (pendingAnnotation.isFixed ? 0 : scrollY),
+                      width: rect?.width ?? box?.width,
+                    }}
+                  />
+                )
+              })()}
 
               {(() => {
                 // Use stored coordinates - they match what will be saved
@@ -2728,19 +2509,10 @@ export function VisualEditorToolbar({
 
                 return (
                   <>
-                    <PendingMarker
-                      isExiting={pendingExiting}
-                      isMultiSelect={pendingAnnotation.isMultiSelect}
-                      x={markerX}
-                      y={markerY}
-                    />
+                    <PendingMarker isExiting={pendingExiting} x={markerX} y={markerY} />
 
                     <AnnotationPopupCSS
-                      accentColor={
-                        pendingAnnotation.isMultiSelect
-                          ? 'var(--agentation-color-green)'
-                          : 'var(--agentation-color-accent)'
-                      }
+                      accentColor="var(--agentation-color-accent)"
                       computedStyles={pendingAnnotation.computedStylesObj}
                       element={pendingAnnotation.element}
                       isExiting={pendingExiting}
@@ -2748,11 +2520,7 @@ export function VisualEditorToolbar({
                       onCancel={cancelAnnotation}
                       onSubmit={addAnnotation}
                       placeholder={
-                        pendingAnnotation.element === 'Area selection'
-                          ? 'What should change in this area?'
-                          : pendingAnnotation.isMultiSelect
-                            ? 'Feedback for this group of elements...'
-                            : 'What should change?'
+                        isEditCmsMode ? 'Enter replacement content' : 'What should change?'
                       }
                       ref={popupRef}
                       selectedText={pendingAnnotation.selectedText}
@@ -2780,10 +2548,8 @@ export function VisualEditorToolbar({
             <>
               {/* Show element/area outline while editing */}
               {pendingAnnotation.elementBoundingBoxes?.length
-                ? // Cmd+shift+click: show individual element boxes (use live rects when available)
+                ? // Older grouped annotations retain their individual bounding boxes
                   (() => {
-                    // Use live positions from editingTargetElements when available - removed
-                    // Fallback to stored bounding boxes
                     return pendingAnnotation.elementBoundingBoxes.map((bb, index) => (
                       <div
                         className={`${styles.multiSelectOutline} ${styles.enter}`}
@@ -2857,7 +2623,7 @@ export function VisualEditorToolbar({
                 onCancel={cancelEditAnnotation}
                 onDelete={() => deleteAnnotation(pendingAnnotation.id)}
                 onSubmit={updateAnnotation}
-                placeholder="Edit your feedback..."
+                placeholder={isEditCmsMode ? 'Edit replacement content' : 'Edit your feedback...'}
                 ref={editPopupRef}
                 selectedText={pendingAnnotation.selectedText}
                 style={(() => {

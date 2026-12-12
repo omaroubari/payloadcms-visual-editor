@@ -16,11 +16,32 @@ export function getStorageKey(pathname: string): string {
 }
 
 export function loadAnnotations<T = Annotation>(pathname: string): T[] {
+  return loadStoredAnnotations<T>(getStorageKey(pathname))
+}
+
+export function loadContentEdits(pathname: string): Annotation[] {
+  return loadStoredAnnotations<Annotation>(`payload-content-edits-${pathname}`)
+}
+
+export function saveContentEdits(pathname: string, edits: Annotation[]): void {
+  const key = `payload-content-edits-${pathname}`
+  try {
+    if (edits.length > 0) {
+      localStorage.setItem(key, JSON.stringify(edits))
+    } else {
+      localStorage.removeItem(key)
+    }
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+
+function loadStoredAnnotations<T>(key: string): T[] {
   if (typeof window === 'undefined') {
     return []
   }
   try {
-    const stored = localStorage.getItem(getStorageKey(pathname))
+    const stored = localStorage.getItem(key)
     if (!stored) {
       return []
     }
@@ -145,140 +166,6 @@ export function clearSyncMarkers(pathname: string): void {
     return rest as Annotation
   })
   saveAnnotations(pathname, cleaned)
-}
-
-// =============================================================================
-// Layout Mode Storage
-// =============================================================================
-
-const DESIGN_PREFIX = 'agentation-design-'
-
-export function loadDesignPlacements<T = unknown>(pathname: string): T[] {
-  if (typeof window === 'undefined') {
-    return []
-  }
-  try {
-    const stored = localStorage.getItem(`${DESIGN_PREFIX}${pathname}`)
-    if (!stored) {
-      return []
-    }
-    return JSON.parse(stored)
-  } catch {
-    return []
-  }
-}
-
-export function saveDesignPlacements<T = unknown>(pathname: string, placements: T[]): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-  try {
-    localStorage.setItem(`${DESIGN_PREFIX}${pathname}`, JSON.stringify(placements))
-  } catch {
-    // localStorage might be full or disabled
-  }
-}
-
-export function clearDesignPlacements(pathname: string): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-  try {
-    localStorage.removeItem(`${DESIGN_PREFIX}${pathname}`)
-  } catch {
-    // ignore
-  }
-}
-
-// =============================================================================
-// Rearrange Mode Storage
-// =============================================================================
-
-const REARRANGE_PREFIX = 'agentation-rearrange-'
-
-export function loadRearrangeState<T = unknown>(pathname: string): null | T {
-  if (typeof window === 'undefined') {
-    return null
-  }
-  try {
-    const stored = localStorage.getItem(`${REARRANGE_PREFIX}${pathname}`)
-    if (!stored) {
-      return null
-    }
-    return JSON.parse(stored)
-  } catch {
-    return null
-  }
-}
-
-export function saveRearrangeState<T = unknown>(pathname: string, state: T): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-  try {
-    localStorage.setItem(`${REARRANGE_PREFIX}${pathname}`, JSON.stringify(state))
-  } catch {
-    // localStorage might be full or disabled
-  }
-}
-
-export function clearRearrangeState(pathname: string): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-  try {
-    localStorage.removeItem(`${REARRANGE_PREFIX}${pathname}`)
-  } catch {
-    // ignore
-  }
-}
-
-// =============================================================================
-// Wireframe Storage (persists wireframe state across page refresh)
-// =============================================================================
-
-const WIREFRAME_PREFIX = 'agentation-wireframe-'
-
-export function loadWireframeState<T = unknown>(
-  pathname: string,
-): { placements: unknown[]; purpose: string; rearrange: null | T } | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-  try {
-    const stored = localStorage.getItem(`${WIREFRAME_PREFIX}${pathname}`)
-    if (!stored) {
-      return null
-    }
-    return JSON.parse(stored)
-  } catch {
-    return null
-  }
-}
-
-export function saveWireframeState(
-  pathname: string,
-  state: { placements: unknown[]; purpose: string; rearrange: unknown },
-): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-  try {
-    localStorage.setItem(`${WIREFRAME_PREFIX}${pathname}`, JSON.stringify(state))
-  } catch {
-    // localStorage might be full or disabled
-  }
-}
-
-export function clearWireframeState(pathname: string): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-  try {
-    localStorage.removeItem(`${WIREFRAME_PREFIX}${pathname}`)
-  } catch {
-    // ignore
-  }
 }
 
 // =============================================================================

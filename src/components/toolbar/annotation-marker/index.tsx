@@ -135,19 +135,16 @@ export function AnnotationMarker({
 
 type PendingMarkerProps = {
   isExiting: boolean
-  isMultiSelect?: boolean
   x: number
   y: number
 }
 
-export function PendingMarker({ isExiting, isMultiSelect, x, y }: PendingMarkerProps) {
+export function PendingMarker({ isExiting, x, y }: PendingMarkerProps) {
   return (
     <div
-      className={`${styles.marker} ${styles.pending} ${isMultiSelect ? styles.multiSelect : ''} ${isExiting ? styles.exit : styles.enter}`}
+      className={`${styles.marker} ${styles.pending} ${isExiting ? styles.exit : styles.enter}`}
       style={{
-        backgroundColor: isMultiSelect
-          ? 'var(--agentation-color-green)'
-          : 'var(--agentation-color-accent)',
+        backgroundColor: 'var(--agentation-color-accent)',
         left: `${x}%`,
         top: y,
       }}
