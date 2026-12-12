@@ -49,7 +49,7 @@ import { SettingsPanel } from './settings-panel/index.js'
 import styles from './styles.module.scss'
 import { ToolbarCloseButton, ToolbarLauncherIcon } from './toolbar-launcher/index.js'
 import type { ReactComponentMode } from './toolbar-settings.js'
-import { loadToolbarSettings } from './toolbar-settings.js'
+import { ANNOTATION_INTEGRATIONS_ENABLED, loadToolbarSettings } from './toolbar-settings.js'
 import { useToolbarAnnotations } from './use-toolbar-annotations.js'
 import { useToolbarPosition } from './use-toolbar-position.js'
 
@@ -104,7 +104,7 @@ export type VisualEditorToolbarProps = {
   documentInfo: PayloadCMSDocument
   /** @deprecated Demo mode has been removed. */
   enableDemoMode?: boolean
-  /** Server URL for sync (e.g., "http://localhost:4747"). If not provided, uses localStorage only. */
+  /** Reserved for annotation sync, coming soon. */
   endpoint?: string
   /** Callback fired when an annotation is added. */
   onAnnotationAdd?: (annotation: Annotation) => void
@@ -116,14 +116,14 @@ export type VisualEditorToolbarProps = {
   onAnnotationUpdate?: (annotation: Annotation) => void
   /** Callback fired when the copy button is clicked. Receives the markdown output. */
   onCopy?: (markdown: string) => void
-  /** Called when a new session is created (only when endpoint is provided without sessionId). */
+  /** Reserved for annotation sessions, coming soon. */
   onSessionCreated?: (sessionId: string) => void
-  /** Callback fired when "Send to Agent" is clicked. Receives the markdown output and annotations. */
+  /** Called when content edits are submitted to Payload. */
   onSubmit?: (output: string, annotations: Annotation[]) => void
 
-  /** Pre-existing session ID to join. If not provided with endpoint, creates a new session. */
+  /** Reserved for annotation sessions, coming soon. */
   sessionId?: string
-  /** Webhook URL to receive annotation events. */
+  /** Reserved for annotation webhooks, coming soon. */
   webhookUrl?: string
 }
 
@@ -135,7 +135,7 @@ export function VisualEditorToolbar({
   className: userClassName,
   copyToClipboard = true,
   documentInfo,
-  endpoint,
+  endpoint: configuredEndpoint,
   onAnnotationAdd,
   onAnnotationDelete,
   onAnnotationsClear,
@@ -146,6 +146,7 @@ export function VisualEditorToolbar({
   sessionId: initialSessionId,
   webhookUrl,
 }: VisualEditorToolbarProps) {
+  const endpoint = ANNOTATION_INTEGRATIONS_ENABLED ? configuredEndpoint : undefined
   const [isActive, setIsActive] = useState(false)
   const [showMarkers, setShowMarkers] = useState(true)
   const [isToolbarHidden, setIsToolbarHidden] = useState(() => loadToolbarHidden())
@@ -215,7 +216,13 @@ export function VisualEditorToolbar({
     designAnnotations,
     setContentEdits,
     setDesignAnnotations,
-  } = useToolbarAnnotations({ endpoint, initialSessionId, mounted, onSessionCreated, pathname })
+  } = useToolbarAnnotations({
+    endpoint,
+    initialSessionId: endpoint ? initialSessionId : undefined,
+    mounted,
+    onSessionCreated,
+    pathname,
+  })
   const {
     controlsRef,
     controlsWidth,
@@ -717,6 +724,10 @@ export function VisualEditorToolbar({
   // Fire webhook for annotation events - returns true on success, false on failure
   const fireWebhook = useCallback(
     async (event: string, payload: Record<string, unknown>, force?: boolean): Promise<boolean> => {
+      if (!ANNOTATION_INTEGRATIONS_ENABLED) {
+        return false
+      }
+
       // Settings webhookUrl overrides prop
       const targetUrl = settings.webhookUrl || webhookUrl
       // Skip if no URL, or if webhooks disabled (unless force is true for manual sends)
@@ -1164,7 +1175,9 @@ export function VisualEditorToolbar({
   )
 
   const hasAnnotations = annotations.length > 0
-  const hasValidWebhook = isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl ?? '')
+  const hasValidWebhook =
+    ANNOTATION_INTEGRATIONS_ENABLED &&
+    (isValidUrl(settings.webhookUrl) || isValidUrl(webhookUrl ?? ''))
 
   // Keyboard shortcuts
   useEffect(() => {

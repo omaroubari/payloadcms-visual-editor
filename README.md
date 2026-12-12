@@ -4,13 +4,13 @@
 
 Edit CMS content directly on your live pages. Annotate everything else.
 
-**Payload Visual Editor** eliminates the round-trip between your frontend and the admin panel. Content editors click and edit text fields right where they appear on the page. For elements that live in code (layout, styling, components), switch to annotation mode — place visual markers with comments and send the feedback to your developers, GitHub issues, or an AI agent via webhooks.
+**Payload Visual Editor** eliminates the round-trip between your frontend and the admin panel. Content editors click and edit text fields right where they appear on the page. For layout, styling, and components, switch to Annotate mode to leave visual feedback and copy it as Markdown.
 
 ## Features
 
 - **Inline Content Editing** — Click any CMS-managed text field on your page to edit, save as draft, or publish without ever opening the admin panel *(text fields only — other fields coming soon)*
 - **Visual Annotation Mode** — Place numbered markers anywhere on the page — perfect for elements that live in code rather than your CMS
-- **Route Feedback Anywhere** — Export annotations as markdown, send them to a webhook (GitHub issues, CI pipelines, dev notifications), or connect to an AI agent via MCP (coming soon)
+- **Feedback Export** — Copy annotations as Markdown. MCP and webhooks are coming soon.
 - **Draft-Aware** — Full integration with Payload's draft mode, including save and publish from the toolbar
 - **React Component Detection** — Annotate with React component paths in development mode
 - **Draggable & Customizable** — Repositionable toolbar, dark/light theme, 7 marker colors, keyboard shortcuts (`Cmd+Shift+F` to toggle)
@@ -112,7 +112,7 @@ import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
 Open a draft page on your frontend and activate the toolbar at the bottom of the viewport.
 
 - **Content edit mode** lets you stage replacements for Payload fields. Save on a draft-enabled collection keeps the edits queued for Publish. Publish and direct saves clear the submitted edits after they succeed.
-- **Annotate mode** lets you leave design feedback on page elements, including elements managed in code. Design feedback has its own markers and can be copied or sent through the configured feedback integrations.
+- **Annotate mode** lets you leave design feedback on page elements, including elements managed in code. Design feedback has its own markers and can be copied as Markdown.
 
 Press `P` while the toolbar is open to switch modes.
 
@@ -147,16 +147,16 @@ payloadVisualEditor({
 | -------------------- | ---------------------------------------------- | ----------- | ------------------------------------------------------------------ |
 | `className`          | `string`                                       | -           | Custom class applied to the toolbar container                      |
 | `copyToClipboard`    | `boolean`                                      | `true`      | Copy markdown output to clipboard when copy button is clicked      |
-| `endpoint`           | `string`                                       | -           | Server URL for sync (e.g. `"http://localhost:4747"`)               |
-| `sessionId`          | `string`                                       | -           | Pre-existing session ID to join                                    |
-| `webhookUrl`         | `string`                                       | -           | Webhook URL to receive annotation events                           |
+| `endpoint`           | `string`                                       | -           | Reserved for annotation sync, coming soon                          |
+| `sessionId`          | `string`                                       | -           | Reserved for annotation sessions, coming soon                      |
+| `webhookUrl`         | `string`                                       | -           | Reserved for annotation webhooks, coming soon                      |
 | `onAnnotationAdd`    | `(annotation: Annotation) => void`             | -           | Callback fired when an annotation is added                         |
 | `onAnnotationDelete` | `(annotation: Annotation) => void`             | -           | Callback fired when an annotation is deleted                       |
 | `onAnnotationUpdate` | `(annotation: Annotation) => void`             | -           | Callback fired when an annotation comment is edited                |
 | `onAnnotationsClear` | `(annotations: Annotation[]) => void`          | -           | Callback fired when all annotations are cleared                    |
 | `onCopy`             | `(markdown: string) => void`                   | -           | Callback fired when copy button is clicked                         |
-| `onSubmit`           | `(output: string, annotations: Annotation[])`  | -           | Callback fired when "Send to Agent" is clicked                     |
-| `onSessionCreated`   | `(sessionId: string) => void`                  | -           | Called when a new session is created                               |
+| `onSubmit`           | `(output: string, annotations: Annotation[]) => void` | -    | Called when content edits are submitted to Payload                 |
+| `onSessionCreated`   | `(sessionId: string) => void`                  | -           | Reserved for annotation sessions, coming soon                      |
 
 ## How It Works
 

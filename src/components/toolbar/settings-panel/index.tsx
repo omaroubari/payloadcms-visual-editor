@@ -4,7 +4,7 @@ import { OUTPUT_DETAIL_OPTIONS } from '../../../utils/generate-output.js'
 import { HelpTooltip } from '../../help-tooltip/index.js'
 import { IconChevronLeft, IconMoon, IconSun } from '../../icons/index.js'
 import { Switch } from '../../ui/switch/index.js'
-import { COLOR_OPTIONS } from '../toolbar-settings.js'
+import { ANNOTATION_INTEGRATIONS_ENABLED, COLOR_OPTIONS } from '../toolbar-settings.js'
 import { CheckboxField } from './checkbox-field/index.js'
 import styles from './styles.module.scss'
 
@@ -50,6 +50,9 @@ export function SettingsPanel({
   settingsPage,
   toolbarNearBottom,
 }: SettingsPanelProps) {
+  const canOpenIntegrations = isAnnotateMode && ANNOTATION_INTEGRATIONS_ENABLED
+  const isIntegrationsPage = canOpenIntegrations && settingsPage === 'automations'
+
   return (
     <div
       className={`${styles.settingsPanel} ${isVisible ? styles.enter : styles.exit}`}
@@ -59,9 +62,7 @@ export function SettingsPanel({
     >
       <div className={styles.settingsPanelContainer}>
         {/* ── Main page ── */}
-        <div
-          className={`${styles.settingsPage} ${settingsPage === 'automations' ? styles.slideLeft : ''}`}
-        >
+        <div className={`${styles.settingsPage} ${isIntegrationsPage ? styles.slideLeft : ''}`}>
           <div className={styles.settingsHeader}>
             <a
               className={styles.settingsBrand}
@@ -199,12 +200,12 @@ export function SettingsPanel({
             <CheckboxField
               checked={settings.autoClearAfterCopy}
               className="checkbox-field"
-              label={isAnnotateMode ? 'Clear on copy/send' : 'Clear after copying'}
+              label={canOpenIntegrations ? 'Clear on copy/send' : 'Clear after copying'}
               onChange={(e) => onSettingsChange({ autoClearAfterCopy: e.target.checked })}
               tooltip={
-                isAnnotateMode
+                canOpenIntegrations
                   ? 'Automatically clear annotations after copying or sending feedback'
-                  : 'Automatically clear content edits after copying'
+                  : 'Automatically clear items after copying'
               }
             />
             <CheckboxField
@@ -220,38 +221,43 @@ export function SettingsPanel({
               <div className={styles.divider} />
               <button
                 className={styles.settingsNavLink}
+                disabled={!canOpenIntegrations}
                 onClick={() => onSettingsPageChange('automations')}
                 type="button"
               >
-                <span>Manage MCP & Webhooks</span>
-                <span className={styles.settingsNavLinkRight}>
-                  {endpoint && connectionStatus !== 'disconnected' && (
-                    <span className={`${styles.mcpNavIndicator} ${styles[connectionStatus]}`} />
-                  )}
-                  <svg
-                    fill="none"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    width="16"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path
-                      d="M7.5 12.5L12 8L7.5 3.5"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="1.5"
-                    />
-                  </svg>
-                </span>
+                <span>{canOpenIntegrations ? 'Manage MCP & Webhooks' : 'MCP & Webhooks'}</span>
+                {canOpenIntegrations ? (
+                  <span className={styles.settingsNavLinkRight}>
+                    {endpoint && connectionStatus !== 'disconnected' && (
+                      <span className={`${styles.mcpNavIndicator} ${styles[connectionStatus]}`} />
+                    )}
+                    <svg
+                      fill="none"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      width="16"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M7.5 12.5L12 8L7.5 3.5"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                  </span>
+                ) : (
+                  <span className={styles.comingSoon}>Coming soon</span>
+                )}
               </button>
             </>
           )}
         </div>
 
-        {isAnnotateMode && (
+        {canOpenIntegrations && (
           <div
-            className={`${styles.settingsPage} ${styles.automationsPage} ${settingsPage === 'automations' ? styles.slideIn : ''}`}
+            className={`${styles.settingsPage} ${styles.automationsPage} ${isIntegrationsPage ? styles.slideIn : ''}`}
           >
             <button
               className={styles.settingsBackButton}

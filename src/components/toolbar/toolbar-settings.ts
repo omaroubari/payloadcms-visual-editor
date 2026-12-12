@@ -3,6 +3,8 @@ export type OutputDetailLevel = 'compact' | 'detailed' | 'forensic' | 'standard'
 export type ReactComponentMode = 'all' | 'filtered' | 'off' | 'smart'
 type MarkerClickBehavior = 'delete' | 'edit'
 
+export const ANNOTATION_INTEGRATIONS_ENABLED = false
+
 export type ToolbarSettings = {
   annotationColorId: string
   autoClearAfterCopy: boolean
