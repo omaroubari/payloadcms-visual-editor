@@ -16,17 +16,20 @@ HTML attributes produced by `createEditableAttrs(sourceMap)`. Returns a function
 `identifyPayloadField(element)` — walks up the DOM from a clicked element to find the nearest `[data-payload-path]` attribute, returning `{ name, path }`. Extracted to `src/utils/payload-field-identification.ts`.
 
 ### Patch
-A `{ path, value }` pair where `path` is a dot-notation field path and `value` is the replacement string. Patches are generated from annotations via `generatePatches()`, validated and applied by `applyPatchesToDocument()` and `buildPatchedUpdateData()`.
+A `{ path, value }` pair where `path` is a dot-notation field path and `value` is the replacement string. Patches come from queued content edits, are validated, and then applied to the Payload document.
 
 ### Save vs Publish
 - **Save**: Persists changes as a draft update (only affects the draft version, published version unchanged).
 - **Publish**: Sets `_status: 'published'` on the update, making changes live. Only available on draft-enabled collections.
 
 ### Annotation
-A structured object capturing a user's edit intent on a DOM element. Contains the element's identity, bounding box, styles, accessibility info, and the linked PayloadCMS field (`payloadCMS.path` + `payloadCMS.value`).
+Design feedback attached to a DOM element. It records the element's identity, bounding box, styles, and accessibility information.
+
+### Content Edit
+A queued replacement for a Payload field. It shares the annotation marker and element metadata but carries the field path and replacement string in `payloadCMS`. The toolbar stores content edits locally and removes submitted entries after a successful publish or direct save.
 
 ### Pending Annotation
-Intermediate state during annotation creation, before the user submits a comment. Includes live DOM references (`targetElement`, `multiSelectElements`) that are stripped when finalized.
+Intermediate state during annotation creation, before the user submits a comment. The live DOM reference (`targetElement`) is stripped when finalized.
 
 ### buildAnnotation
 Pure function extracted from the toolbar. Transforms a `PendingAnnotation` + comment string into a finalized `Annotation`. Does not include server sync metadata — the caller adds that context.

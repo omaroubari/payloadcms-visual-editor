@@ -153,6 +153,10 @@ export function buildPatchedUpdateData<T extends Record<string, unknown>>(
 
 export function generatePatches(annotations: Annotation[]) {
   const patches: PayloadCMSPatch[] = []
-  annotations.forEach((a) => patches.push({ path: a.payloadCMS.path, value: a.payloadCMS.value }))
+  for (const { payloadCMS } of annotations) {
+    if (payloadCMS?.path) {
+      patches.push({ path: payloadCMS.path, value: payloadCMS.value })
+    }
+  }
   return patches
 }

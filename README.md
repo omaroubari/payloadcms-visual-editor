@@ -109,7 +109,12 @@ import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
 
 ### 4. Start editing
 
-Visit any draft page on your frontend. The toolbar appears at the bottom of the viewport. Click any editable element to edit it inline, or switch to annotation mode to leave visual feedback.
+Open a draft page on your frontend and activate the toolbar at the bottom of the viewport.
+
+- **Content edit mode** lets you stage replacements for Payload fields. Save on a draft-enabled collection keeps the edits queued for Publish. Publish and direct saves clear the submitted edits after they succeed.
+- **Annotate mode** lets you leave design feedback on page elements, including elements managed in code. Design feedback has its own markers and can be copied or sent through the configured feedback integrations.
+
+Press `P` while the toolbar is open to switch modes.
 
 ## Configuration
 
@@ -145,9 +150,6 @@ payloadVisualEditor({
 | `endpoint`           | `string`                                       | -           | Server URL for sync (e.g. `"http://localhost:4747"`)               |
 | `sessionId`          | `string`                                       | -           | Pre-existing session ID to join                                    |
 | `webhookUrl`         | `string`                                       | -           | Webhook URL to receive annotation events                           |
-| `enableDemoMode`     | `boolean`                                      | `false`     | Enable demo mode with sample annotations                           |
-| `demoAnnotations`    | `DemoAnnotation[]`                             | -           | Array of demo annotations to display                               |
-| `demoDelay`          | `number`                                       | `1000`      | Delay in ms before showing demo annotations                        |
 | `onAnnotationAdd`    | `(annotation: Annotation) => void`             | -           | Callback fired when an annotation is added                         |
 | `onAnnotationDelete` | `(annotation: Annotation) => void`             | -           | Callback fired when an annotation is deleted                       |
 | `onAnnotationUpdate` | `(annotation: Annotation) => void`             | -           | Callback fired when an annotation comment is edited                |

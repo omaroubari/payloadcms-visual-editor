@@ -34,7 +34,7 @@ export interface Annotation {
   nearbyElements?: string
   nearbyText?: string
   // PayloadCMS annotation data
-  payloadCMS: {
+  payloadCMS?: {
     path: string
     value: string
   }
@@ -83,8 +83,6 @@ export interface PendingAnnotation extends Annotation {
   clientY?: number
 
   computedStylesObj?: Record<string, string>
-  // Element references for cmd+shift+click multi-select (for live position queries)
-  multiSelectElements?: HTMLElement[]
   // Selected animation state (create mode or edit mode)
   state?: 'edit' | 'pending'
   // Element reference for single-select (for live position queries)
