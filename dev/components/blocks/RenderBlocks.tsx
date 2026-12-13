@@ -1,6 +1,6 @@
 import type { Page } from '@/payload-types.js'
 
-import { type ContentSourceMap, createEditableAttrs } from 'payload-visual-editor'
+import { type ContentSourceMap, createEditableAttrs } from 'payloadcms-visual-editor'
 
 import { ContentBlock } from './ContentBlock.js'
 import { CTABlock } from './CTABlock.js'

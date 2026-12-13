@@ -3,7 +3,7 @@ import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig, type Config } from 'payload'
-import { payloadVisualEditor } from 'payload-visual-editor'
+import { payloadVisualEditor } from 'payloadcms-visual-editor'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 

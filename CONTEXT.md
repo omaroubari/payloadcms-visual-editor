@@ -29,7 +29,7 @@ Design feedback attached to a DOM element. It records the element's identity, bo
 A queued replacement for a Payload field. It shares the annotation marker and element metadata but carries the field path and replacement string or Lexical document in `payloadCMS`. The toolbar stores content edits locally and removes submitted entries after a successful publish or direct save.
 
 ### Rich text preview
-The standalone toolbar and rich text editor update a browser store keyed by field path. `RichText` from `/rsc` and custom client renderers wrapped with `withVisualEditing` from `/client` subscribe through `useSyncExternalStore`. Only subscribers to the edited path receive changes. The current valid edit takes precedence over the queued edit. Closing the editor clears its temporary value, and unmounting the toolbar clears the queue in memory. Server rendering always uses the supplied document.
+The standalone toolbar and rich text editor update a browser store keyed by field path. `RichText` from `payloadcms-visual-editor` and custom client renderers wrapped with `withVisualEditing` from `/client` subscribe through `useSyncExternalStore`. Only subscribers to the edited path receive changes. The current valid edit takes precedence over the queued edit. Closing the editor clears its temporary value, and unmounting the toolbar clears the queue in memory. Server rendering always uses the supplied document.
 
 ### Pending Annotation
 Intermediate state during annotation creation, before the user submits a comment. The live DOM reference (`targetElement`) is stripped when finalized.

@@ -1,11 +1,11 @@
-import type { ContentSourceMap } from 'payload-visual-editor'
+import type { ContentSourceMap } from 'payloadcms-visual-editor'
 
 import configPromise from '@payload-config'
 import { RenderBlocks } from 'dev/components/blocks/RenderBlocks.js'
 import { RenderHero } from 'dev/heros/RenderHero'
 import { draftMode } from 'next/headers'
 import { getPayload } from 'payload'
-import { VisualEditorToolbar } from 'payload-visual-editor/client'
+import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
 
 type Args = {
   params: Promise<{

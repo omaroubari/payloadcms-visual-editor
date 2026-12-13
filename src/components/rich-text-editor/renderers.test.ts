@@ -1,10 +1,9 @@
 import { RichText as PayloadRichText } from '@payloadcms/richtext-lexical/react'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { RichText } from '../../exports/rsc.js'
-import { createEditableAttrs } from '../../utilities.js'
+import { createEditableAttrs, RichText, type RichTextProps } from '../../index.js'
 import { withVisualEditing } from './with-visual-editing.js'
 
 const data = {
@@ -25,20 +24,23 @@ const data = {
 }
 const editable = createEditableAttrs({ header: data })
 
+async function renderRichText(props: RichTextProps) {
+  const stream = await renderToReadableStream(createElement(RichText, props))
+  return new Response(stream).text()
+}
+
 describe('rich text integrations', () => {
-  it('keeps public markup identical to Payload with and without its container', () => {
+  it('keeps public markup identical to Payload with and without its container', async () => {
     for (const disableContainer of [true, false]) {
       const props = { className: 'intro', data, disableContainer }
-      expect(renderToStaticMarkup(createElement(RichText, props))).toBe(
+      expect(await renderRichText(props)).toBe(
         renderToStaticMarkup(createElement(PayloadRichText, props)),
       )
     }
   })
 
-  it('marks exactly one preview container and preserves content formatting', () => {
-    const html = renderToStaticMarkup(
-      createElement(RichText, { ...editable('header'), className: 'intro', data }),
-    )
+  it('marks exactly one preview container and preserves content formatting', async () => {
+    const html = await renderRichText({ ...editable('header'), className: 'intro', data })
     expect(html).toContain('data-payload-path="header"')
     expect(html).toContain('class="intro"')
     expect(html).toContain('<p><strong>Original</strong></p>')

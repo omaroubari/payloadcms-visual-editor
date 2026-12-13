@@ -5,7 +5,7 @@ import type { DefaultNodeTypes, SerializedBlockNode } from '@payloadcms/richtext
 
 import { cn } from '@/lib/utils'
 import { type JSXConvertersFunction, LinkJSXConverter } from '@payloadcms/richtext-lexical/react'
-import { RichText as EditableRichText, type RichTextProps } from 'payload-visual-editor/rsc'
+import { RichText as EditableRichText, type RichTextProps } from 'payloadcms-visual-editor'
 
 type CalloutNode = SerializedBlockNode<{ blockType: 'callout'; message: string }>
 

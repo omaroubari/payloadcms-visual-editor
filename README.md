@@ -61,9 +61,8 @@ export default buildConfig({
 Use `createEditableAttrs` once per page. Spread `editable(path)` onto a text element or the plugin's `RichText` component. Mount one toolbar anywhere in the same preview page.
 
 ```tsx
-import { createEditableAttrs, type ContentSourceMap } from 'payloadcms-visual-editor'
+import { createEditableAttrs, type ContentSourceMap, RichText } from 'payloadcms-visual-editor'
 import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
-import { RichText } from 'payloadcms-visual-editor/rsc'
 
 // Inside your existing page component, after loading the page:
 const sourceMap = draft ? (page._sourceMap as ContentSourceMap | undefined) : undefined
@@ -85,7 +84,9 @@ return (
 )
 ```
 
-The `/rsc` component uses your installed `@payloadcms/richtext-lexical` package. Without editable attributes it delegates directly to Payload. In preview it subscribes to that field and puts the marker on the container. With `disableContainer`, the public output stays unwrapped and preview uses a plain div for the click target.
+`RichText` loads the optional `@payloadcms/richtext-lexical` renderer on first use. Next.js handles this through streaming rendering. If you render outside Next.js, use a streaming React server renderer or a Suspense boundary.
+
+Without editable attributes, `RichText` uses Payload's standard markup. In preview it subscribes to the field and puts the marker on the container. With `disableContainer`, the public output stays unwrapped and preview uses a plain div for the click target.
 
 ### 3. Customize rendering if needed
 
