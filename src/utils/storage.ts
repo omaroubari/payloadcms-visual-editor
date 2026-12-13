@@ -47,7 +47,7 @@ function loadStoredAnnotations<T>(key: string): T[] {
     }
     const data = JSON.parse(stored)
     const cutoff = Date.now() - DEFAULT_RETENTION_DAYS * 24 * 60 * 60 * 1000
-    return data.filter((a: { timestamp?: number }) => !a.timestamp || a.timestamp > cutoff)
+    return data.filter((a: { timestamp?: number }) => !a.timestamp || a.timestamp >= cutoff)
   } catch {
     return []
   }
@@ -95,7 +95,7 @@ export function loadAllAnnotations<T = Annotation>(): Map<string, T[]> {
         if (stored) {
           const data = JSON.parse(stored)
           const filtered = data.filter(
-            (a: { timestamp?: number }) => !a.timestamp || a.timestamp > cutoff,
+            (a: { timestamp?: number }) => !a.timestamp || a.timestamp >= cutoff,
           )
           if (filtered.length > 0) {
             result.set(pathname, filtered)

@@ -205,7 +205,8 @@ Visit [http://localhost:3000](http://localhost:3000) to see the demo app.
 ### Testing & Linting
 
 ```bash
-pnpm test        # Run integration + e2e tests
+pnpm test        # Run unit, integration and E2E tests
+pnpm test:unit   # Unit tests only
 pnpm test:int    # Integration tests only
 pnpm test:e2e    # E2E tests only
 pnpm lint        # Lint source files
@@ -213,6 +214,8 @@ pnpm lint:fix    # Auto-fix lint issues
 pnpm typecheck   # Run TypeScript type checking
 pnpm build       # Build the package
 ```
+
+See the [release guide](RELEASING.md) for changesets, package checks and maintainer setup.
 
 ## Attribution
 
