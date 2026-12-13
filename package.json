@@ -111,6 +111,6 @@
   "packageManager": "pnpm@11.18.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/omaroubari/payload-visual-editor.git"
+    "url": "git+https://github.com/omaroubari/payloadcms-visual-editor.git"
   }
 }
