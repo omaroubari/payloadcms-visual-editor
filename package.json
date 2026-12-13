@@ -107,9 +107,8 @@
     "@payloadcms/richtext-lexical": { "optional": true }
   },
   "engines": {
-    "node": "^18.20.2 || >=20.9.0"
+    "node": ">=24.17.0"
   },
-  "packageManager": "pnpm@11.18.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/omaroubari/payloadcms-visual-editor.git"

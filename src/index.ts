@@ -90,7 +90,7 @@ const payloadVisualEditor =
     config.endpoints.push({
       handler: visualEditorMutationHandler,
       method: 'post',
-      path: '/payload-visual-editor',
+      path: '/payloadcms-visual-editor',
     })
 
     return config
