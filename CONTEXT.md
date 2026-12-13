@@ -16,7 +16,7 @@ HTML attributes produced by `createEditableAttrs(sourceMap)`. Mapped fields rece
 `identifyPayloadField(element)` — walks up the DOM from a clicked element to find the nearest `[data-payload-path]` attribute, returning `{ name, path }`. Extracted to `src/utils/payload-field-identification.ts`.
 
 ### Patch
-A `{ path, value }` pair where `path` is a dot-notation field path and `value` is a string or Lexical document. The server checks the field against the collection source map. For rich text, `mergeRichText()` copies editable text, formatting and custom URLs into the stored tree, preserving server-side references and metadata.
+A `PayloadCMSPatch` is a `{ path, value }` pair. The client sends a dot-notation path and a string or Lexical document. The server parses untrusted entries before reading the document. It resolves each path against the collection schema and current document using `buildEditableFieldMap()`. Only that server-side map determines how a value is applied. For rich text, `mergeRichText()` copies editable text, formatting and custom URLs into the stored tree, preserving server-side references and metadata. Payload validates the resulting update and enforces access control.
 
 ### Save vs Publish
 - **Save**: Persists changes as a draft update (only affects the draft version, published version unchanged).

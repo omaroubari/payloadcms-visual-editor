@@ -1,7 +1,6 @@
 import type { RefObject } from 'react'
 
-import type { Annotation, PendingAnnotation } from '../../types.js'
-import type { EditableValue } from '../../utils/rich-text.js'
+import type { Annotation, EditableValue, PendingAnnotation } from '../../types.js'
 import type { AnnotationPopupCSSHandle } from '../annotation-popup-css/index.js'
 
 import { parseComputedStylesString } from '../../utils/element-identification.js'

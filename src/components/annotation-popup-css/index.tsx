@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 
-import type { EditableValue } from '../../utils/rich-text.js'
+import type { EditableValue } from '../../types.js'
 
 import { originalSetTimeout } from '../../utils/freeze-animations.js'
 import { EditorActions } from '../editor-actions.js'

@@ -3,11 +3,16 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { Annotation, PayloadCMSDocument, PendingAnnotation } from '../../types.js'
+import type {
+  Annotation,
+  EditableValue,
+  PayloadCMSDocument,
+  PendingAnnotation,
+} from '../../types.js'
 import type { AnnotationPopupCSSHandle } from '../annotation-popup-css/index.js'
 import type { ReactComponentMode } from './toolbar-settings.js'
 
-import { buildAnnotation } from '../../utils/build-annotation.js'
+import { annotationLabel, buildAnnotation } from '../../utils/build-annotation.js'
 import {
   closestCrossingShadow,
   getAccessibilityInfo,
@@ -21,8 +26,8 @@ import {
 import { originalRequestAnimationFrame, originalSetTimeout } from '../../utils/freeze-animations.js'
 import { generateOutput, OUTPUT_TO_REACT_MODE } from '../../utils/generate-output.js'
 import { identifyPayloadField } from '../../utils/payload-field-identification.js'
-import { type FieldError, generatePatches } from '../../utils/payloodcms-patches.js'
-import { annotationLabel, type EditableValue, isRichTextValue } from '../../utils/rich-text.js'
+import { type FieldError, generatePatches } from '../../utils/payloadcms-patches.js'
+import { isRichTextValue } from '../../utils/rich-text.js'
 import { loadToolbarHidden, saveToolbarHidden } from '../../utils/storage.js'
 import {
   deleteAnnotation as deleteAnnotationFromServer,

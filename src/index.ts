@@ -102,6 +102,7 @@ const payloadVisualEditor =
   }
 
 export { payloadVisualEditor }
+export type { EditableValue } from './types.js'
 export { createEditableAttrs, type EditableAttrs } from './utilities.js'
-export type { EditableValue, RichTextValue } from './utils/rich-text.js'
+export type { RichTextValue } from './utils/rich-text.js'
 export { buildSourceMap, type ContentSourceMap } from './utils/source-map.js'

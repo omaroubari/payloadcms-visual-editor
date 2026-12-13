@@ -1,6 +1,6 @@
 /* eslint-disable  perfectionist/sort-object-types */
 
-import type { EditableValue } from './utils/rich-text.js'
+import type { RichTextValue } from './utils/rich-text.js'
 
 // =============================================================================
 // Shared Types
@@ -36,10 +36,7 @@ export interface Annotation {
   nearbyElements?: string
   nearbyText?: string
   // PayloadCMS annotation data
-  payloadCMS?: {
-    path: string
-    value: EditableValue
-  }
+  payloadCMS?: PayloadCMSPatch
 
   // Structured data for placement annotations
   placement?: {
@@ -108,6 +105,8 @@ export type PayloadCMSDocument = {
   hasDrafts: boolean
   id: number | string
 }
+
+export type EditableValue = RichTextValue | string
 
 export type PayloadCMSPatch = { path: string; value: EditableValue }
 

@@ -1,10 +1,17 @@
 import type { Field } from 'payload'
 
-import type { EditableValue } from './rich-text.js'
+import type { EditableValue } from '../types.js'
+import type { RichTextValue } from './rich-text.js'
 
 import { isRichTextValue } from './rich-text.js'
 
 export type ContentSourceMap = Record<string, EditableValue>
+
+export type EditableField =
+  | { type: 'richText'; value: RichTextValue }
+  | { type: 'text' | 'textarea'; value: string }
+
+export type EditableFieldMap = Record<string, EditableField>
 
 // =============================================================================
 // PayloadCMS Content Source Map Utilities
@@ -29,7 +36,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * @returns The property value or undefined if source is not a valid record
  */
 function getNamedValue(source: unknown, name: string): unknown {
-  if (!isRecord(source)) {
+  if (!isRecord(source) || !Object.hasOwn(source, name)) {
     return undefined
   }
 
@@ -51,20 +58,20 @@ function appendPath(path: string, segment: string): string {
  * @param params.fields - Array of Payload fields to process
  * @param params.path - Current path in dot notation
  * @param params.source - Source document object to extract values from
- * @param params.sourceMap - Map to populate with path -> value entries
+ * @param params.fieldMap - Map to populate with path -> value entries
  */
 function addEditableFields({
+  fieldMap,
   fields,
   path,
   richTextOnly = false,
   source,
-  sourceMap,
 }: {
+  fieldMap: EditableFieldMap
   fields: Field[]
   path: string
   richTextOnly?: boolean
   source: unknown
-  sourceMap: ContentSourceMap
 }): void {
   for (const field of fields) {
     switch (field.type) {
@@ -82,17 +89,17 @@ function addEditableFields({
           const rowFields =
             field.type === 'array'
               ? field.fields
-              : field.blocks.find((block) => block.slug === row.blockType)?.fields
+              : field.blocks.find((block) => block.slug === getNamedValue(row, 'blockType'))?.fields
           if (!rowFields) {
             return
           }
 
           addEditableFields({
+            fieldMap,
             fields: rowFields,
             path: appendPath(path, `${field.name}.${index}`),
             richTextOnly: true,
             source: row,
-            sourceMap,
           })
         })
         break
@@ -101,11 +108,11 @@ function addEditableFields({
       case 'collapsible':
       case 'row': {
         addEditableFields({
+          fieldMap,
           fields: field.fields,
           path,
           richTextOnly,
           source,
-          sourceMap,
         })
         break
       }
@@ -115,11 +122,11 @@ function addEditableFields({
         const nextSource = 'name' in field ? getNamedValue(source, field.name) : source
 
         addEditableFields({
+          fieldMap,
           fields: field.fields,
           path: nextPath,
           richTextOnly,
           source: nextSource,
-          sourceMap,
         })
         break
       }
@@ -128,7 +135,7 @@ function addEditableFields({
         const value = getNamedValue(source, field.name)
 
         if (isRichTextValue(value)) {
-          sourceMap[appendPath(path, field.name)] = value
+          fieldMap[appendPath(path, field.name)] = { type: field.type, value }
         }
 
         break
@@ -138,19 +145,19 @@ function addEditableFields({
         for (const tab of field.tabs) {
           if ('name' in tab && tab.name) {
             addEditableFields({
+              fieldMap,
               fields: tab.fields,
               path: appendPath(path, tab.name),
               richTextOnly,
               source: getNamedValue(source, tab.name),
-              sourceMap,
             })
           } else {
             addEditableFields({
+              fieldMap,
               fields: tab.fields,
               path,
               richTextOnly,
               source,
-              sourceMap,
             })
           }
         }
@@ -164,7 +171,7 @@ function addEditableFields({
         const value = getNamedValue(source, field.name)
 
         if (typeof value === 'string') {
-          sourceMap[appendPath(path, field.name)] = value
+          fieldMap[appendPath(path, field.name)] = { type: field.type, value }
         }
 
         break
@@ -174,21 +181,27 @@ function addEditableFields({
 }
 
 /**
- * Builds a source map from Payload fields and a document.
- * Maps nested field paths to their plain-text or Lexical values for editing.
+ * Resolve editable paths from the Payload schema and the current document.
  * @param fields - Array of Payload fields to extract values from
  * @param document - The document object to extract values from
- * @returns Record mapping field paths to their editable values
+ * @returns The declared field type and current value for every editable path.
  */
-export function buildSourceMap(fields: Field[], document: unknown): ContentSourceMap {
-  const sourceMap: ContentSourceMap = {}
+export function buildEditableFieldMap(fields: Field[], document: unknown): EditableFieldMap {
+  // Paths such as "constructor" must never resolve to inherited properties.
+  const fieldMap: EditableFieldMap = Object.create(null)
 
   addEditableFields({
+    fieldMap,
     fields,
     path: '',
     source: document,
-    sourceMap,
   })
 
-  return sourceMap
+  return fieldMap
+}
+
+/** The public preview map contains only values, never internal schema metadata. */
+export function buildSourceMap(fields: Field[], document: unknown): ContentSourceMap {
+  const fieldMap = buildEditableFieldMap(fields, document)
+  return Object.fromEntries(Object.entries(fieldMap).map(([path, field]) => [path, field.value]))
 }

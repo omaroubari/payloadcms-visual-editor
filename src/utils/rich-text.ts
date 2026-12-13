@@ -10,8 +10,6 @@ export type RichTextValue = {
   root: { children: RichTextNode[] } & RichTextNode
 }
 
-export type EditableValue = RichTextValue | string
-
 function isNode(value: unknown): value is RichTextNode {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return false
@@ -43,14 +41,6 @@ export function isSafeLinkURL(url: string): boolean {
   } catch {
     return false
   }
-}
-
-// Annotation labels are plain text. The patch always carries the original tree.
-export function annotationLabel(value: EditableValue): string {
-  if (typeof value === 'string') {
-    return value
-  }
-  return value.root.children.map(textOf).join('\n').trim() || 'Rich text'
 }
 
 export function textOf(node: RichTextNode): string {

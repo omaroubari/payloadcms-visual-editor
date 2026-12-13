@@ -6,7 +6,14 @@ import {
   applyPatchesToDocument,
   buildPatchedUpdateData,
   generatePatches,
-} from './payloodcms-patches.js'
+  PatchFieldError,
+} from './payloadcms-patches.js'
+
+function textFields(...paths: string[]) {
+  return Object.fromEntries(
+    paths.map((path) => [path, { type: 'text' as const, value: 'original' }]),
+  )
+}
 
 function createAnnotation(path: string, value: string): Annotation {
   return {
@@ -23,10 +30,7 @@ function createAnnotation(path: string, value: string): Annotation {
 
 describe('generatePatches', () => {
   it('generates patches from annotations', () => {
-    const annotations = [
-      createAnnotation('field1', 'value1'),
-      createAnnotation('field2', 'value2'),
-    ]
+    const annotations = [createAnnotation('field1', 'value1'), createAnnotation('field2', 'value2')]
 
     const result = generatePatches(annotations)
 
@@ -42,10 +46,7 @@ describe('generatePatches', () => {
   })
 
   it('last-write-wins for multiple annotations with same path', () => {
-    const annotations = [
-      createAnnotation('field', 'first'),
-      createAnnotation('field', 'second'),
-    ]
+    const annotations = [createAnnotation('field', 'first'), createAnnotation('field', 'second')]
 
     const result = generatePatches(annotations)
 
@@ -56,11 +57,43 @@ describe('generatePatches', () => {
 })
 
 describe('applyPatchesToDocument', () => {
+  it('reports all mismatches against the server field map without applying any changes', () => {
+    const body = { root: { type: 'root', children: [] } }
+    const document = { body, status: 'draft', summary: 'Original', title: 'Home' }
+    const apply = () =>
+      applyPatchesToDocument(
+        document,
+        [
+          { path: 'title', value: 'New' },
+          { path: 'summary', value: body },
+          { path: 'status', value: 'published' },
+          { path: 'body', value: 'Flattened' },
+        ],
+        {
+          body: { type: 'richText', value: body },
+          summary: { type: 'textarea', value: document.summary },
+          title: { type: 'text', value: document.title },
+        },
+      )
+
+    expect(apply).toThrow(PatchFieldError)
+    expect(apply).toThrow(
+      expect.objectContaining({
+        errors: [
+          expect.objectContaining({ path: 'summary' }),
+          expect.objectContaining({ path: 'status' }),
+          expect.objectContaining({ path: 'body' }),
+        ],
+      }),
+    )
+    expect(document.title).toBe('Home')
+  })
+
   it('applies single patch to document', () => {
     const document = { field: 'original' }
     const patches: PayloadCMSPatch[] = [{ path: 'field', value: 'updated' }]
 
-    const result = applyPatchesToDocument(document, patches)
+    const result = applyPatchesToDocument(document, patches, textFields('field'))
 
     expect(result.field).toBe('updated')
   })
@@ -69,7 +102,7 @@ describe('applyPatchesToDocument', () => {
     const document = { items: ['first', 'second', 'third'] }
     const patches: PayloadCMSPatch[] = [{ path: 'items.1', value: 'updated' }]
 
-    const result = applyPatchesToDocument(document, patches)
+    const result = applyPatchesToDocument(document, patches, textFields('items.1'))
 
     expect(result.items[1]).toBe('updated')
     expect(result.items[0]).toBe('first')
@@ -90,7 +123,11 @@ describe('applyPatchesToDocument', () => {
       { path: 'level1.level2.level3.field', value: 'new deep value' },
     ]
 
-    const result = applyPatchesToDocument(document, patches)
+    const result = applyPatchesToDocument(
+      document,
+      patches,
+      textFields('level1.level2.level3.field'),
+    )
 
     expect(result.level1.level2.level3.field).toBe('new deep value')
   })
@@ -99,8 +136,8 @@ describe('applyPatchesToDocument', () => {
     const document = { field: null }
     const patches: PayloadCMSPatch[] = [{ path: 'field', value: 'new value' }]
 
-    expect(() => applyPatchesToDocument(document, patches)).toThrow(
-      'must resolve to an existing string field',
+    expect(() => applyPatchesToDocument(document, patches, {})).toThrow(
+      'Patch path does not resolve to an editable field',
     )
   })
 
@@ -108,8 +145,8 @@ describe('applyPatchesToDocument', () => {
     const document = { field: undefined }
     const patches: PayloadCMSPatch[] = [{ path: 'field', value: 'new value' }]
 
-    expect(() => applyPatchesToDocument(document, patches)).toThrow(
-      'must resolve to an existing string field',
+    expect(() => applyPatchesToDocument(document, patches, {})).toThrow(
+      'Patch path does not resolve to an editable field',
     )
   })
 
@@ -117,8 +154,8 @@ describe('applyPatchesToDocument', () => {
     const document = { existing: 'value' }
     const patches: PayloadCMSPatch[] = [{ path: 'nonexistent', value: 'new' }]
 
-    expect(() => applyPatchesToDocument(document, patches)).toThrow(
-      'must resolve to an existing string field',
+    expect(() => applyPatchesToDocument(document, patches, {})).toThrow(
+      'Patch path does not resolve to an editable field',
     )
   })
 
@@ -129,7 +166,7 @@ describe('applyPatchesToDocument', () => {
       { path: 'field', value: 'second' },
     ]
 
-    const result = applyPatchesToDocument(document, patches)
+    const result = applyPatchesToDocument(document, patches, textFields('field'))
 
     expect(result.field).toBe('second')
   })
@@ -141,7 +178,7 @@ describe('applyPatchesToDocument', () => {
       { path: 'field2', value: 'updated2' },
     ]
 
-    const result = applyPatchesToDocument(document, patches)
+    const result = applyPatchesToDocument(document, patches, textFields('field1', 'field2'))
 
     expect(result.field1).toBe('updated1')
     expect(result.field2).toBe('updated2')
@@ -150,7 +187,7 @@ describe('applyPatchesToDocument', () => {
   it('handles empty patches array', () => {
     const document = { field: 'original' }
 
-    const result = applyPatchesToDocument(document, [])
+    const result = applyPatchesToDocument(document, [], {})
 
     expect(result).toEqual(document)
   })
@@ -159,7 +196,7 @@ describe('applyPatchesToDocument', () => {
     const document = { field: 'original' }
     const patches: PayloadCMSPatch[] = [{ path: 'field', value: 'updated' }]
 
-    const result = applyPatchesToDocument(document, patches)
+    const result = applyPatchesToDocument(document, patches, textFields('field'))
 
     expect(document.field).toBe('original')
     expect(result.field).toBe('updated')
@@ -172,11 +209,9 @@ describe('buildPatchedUpdateData', () => {
       field1: 'original1',
       field2: 'original2',
     }
-    const patches: PayloadCMSPatch[] = [
-      { path: 'field1', value: 'updated1' },
-    ]
+    const patches: PayloadCMSPatch[] = [{ path: 'field1', value: 'updated1' }]
 
-    const result = buildPatchedUpdateData(document, patches)
+    const result = buildPatchedUpdateData(document, patches, textFields('field1'))
 
     expect(result).toEqual({ field1: 'updated1' })
     expect(result.field2).toBeUndefined()
@@ -188,11 +223,9 @@ describe('buildPatchedUpdateData', () => {
         inner: 'original',
       },
     }
-    const patches: PayloadCMSPatch[] = [
-      { path: 'level1.inner', value: 'updated' },
-    ]
+    const patches: PayloadCMSPatch[] = [{ path: 'level1.inner', value: 'updated' }]
 
-    const result = buildPatchedUpdateData(document, patches)
+    const result = buildPatchedUpdateData(document, patches, textFields('level1.inner'))
 
     expect(result).toEqual({ level1: { inner: 'updated' } })
   })
@@ -209,7 +242,11 @@ describe('buildPatchedUpdateData', () => {
       { path: 'group.field2', value: 'updated2' },
     ]
 
-    const result = buildPatchedUpdateData(document, patches)
+    const result = buildPatchedUpdateData(
+      document,
+      patches,
+      textFields('group.field1', 'group.field2'),
+    )
 
     expect(result).toEqual({
       group: { field1: 'updated1', field2: 'updated2' },
@@ -226,7 +263,11 @@ describe('buildPatchedUpdateData', () => {
       { path: 'root2.inner', value: 'new2' },
     ]
 
-    const result = buildPatchedUpdateData(document, patches)
+    const result = buildPatchedUpdateData(
+      document,
+      patches,
+      textFields('root1.inner', 'root2.inner'),
+    )
 
     expect(result).toEqual({
       root1: { inner: 'new1' },
@@ -237,7 +278,7 @@ describe('buildPatchedUpdateData', () => {
   it('handles empty patches array', () => {
     const document = { field: 'value' }
 
-    const result = buildPatchedUpdateData(document, [])
+    const result = buildPatchedUpdateData(document, [], {})
 
     expect(result).toEqual({})
   })

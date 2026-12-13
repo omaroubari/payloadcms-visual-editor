@@ -1,6 +1,14 @@
-import type { Annotation, PendingAnnotation } from '../types.js'
+import type { Annotation, EditableValue, PendingAnnotation } from '../types.js'
 
-import { annotationLabel, type EditableValue } from './rich-text.js'
+import { textOf } from './rich-text.js'
+
+// Annotation labels are plain text. The patch always carries the original tree.
+export function annotationLabel(value: EditableValue): string {
+  if (typeof value === 'string') {
+    return value
+  }
+  return value.root.children.map(textOf).join('\n').trim() || 'Rich text'
+}
 
 export function buildAnnotation(
   pendingAnnotation: PendingAnnotation,

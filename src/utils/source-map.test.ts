@@ -2,7 +2,7 @@ import type { Field } from 'payload'
 
 import { describe, expect, it } from 'vitest'
 
-import { buildSourceMap } from './source-map.js'
+import { buildEditableFieldMap, buildSourceMap } from './source-map.js'
 
 function createTextField(name: string): Field {
   return { name, type: 'text', localized: false } as Field
@@ -27,6 +27,75 @@ function createRowField(fields: Field[]): Field {
 function createTabsField(tabs: Array<{ fields: Field[]; name?: string }>): Field {
   return { type: 'tabs', tabs: tabs.map((t) => ({ ...t, label: t.name || 'tab' })) } as Field
 }
+
+describe('buildEditableFieldMap', () => {
+  const lexical = { root: { type: 'root', children: [], version: 1 } }
+
+  it('preserves the declared type when different fields have identical values', () => {
+    const fields: Field[] = [
+      createTextField('title'),
+      createGroupField('hero', [createTextareaField('summary')]),
+      { name: 'body', type: 'richText' },
+      { name: 'metadata', type: 'json' },
+      { name: 'category', type: 'select', options: ['Same'] },
+    ]
+    const document = {
+      body: lexical,
+      category: 'Same',
+      hero: { summary: 'Same' },
+      metadata: lexical,
+      title: 'Same',
+    }
+
+    expect(buildEditableFieldMap(fields, document)).toEqual({
+      body: { type: 'richText', value: lexical },
+      'hero.summary': { type: 'textarea', value: 'Same' },
+      title: { type: 'text', value: 'Same' },
+    })
+  })
+
+  it('uses the matching block schema and keeps nested row editing limited to rich text', () => {
+    const fields: Field[] = [
+      {
+        name: 'layout',
+        type: 'blocks',
+        blocks: [
+          {
+            slug: 'content',
+            fields: [
+              {
+                name: 'items',
+                type: 'array',
+                fields: [createTextField('label'), { name: 'body', type: 'richText' }],
+              },
+            ],
+          },
+          { slug: 'banner', fields: [{ name: 'body', type: 'json' }] },
+        ],
+      },
+    ]
+    const document = {
+      layout: [
+        { blockType: 'banner', body: lexical },
+        { blockType: 'unknown', items: [{ body: lexical }] },
+        { blockType: 'content', items: [null, { body: lexical, label: 'Keep hidden' }] },
+      ],
+    }
+
+    expect(buildEditableFieldMap(fields, document)).toEqual({
+      'layout.2.items.1.body': { type: 'richText', value: lexical },
+    })
+    expect(buildSourceMap(fields, document)).toEqual({ 'layout.2.items.1.body': lexical })
+  })
+
+  it('ignores inherited document fields and has no inherited paths', () => {
+    const document: unknown = Object.create({ title: 'Inherited' })
+    const fields = buildEditableFieldMap([createTextField('title')], document)
+    expect(Object.keys(fields)).toEqual([])
+    expect('constructor' in fields).toBe(false)
+    expect('__proto__' in fields).toBe(false)
+  })
+})
 
 describe('buildSourceMap', () => {
   describe('nested groups with deep paths', () => {

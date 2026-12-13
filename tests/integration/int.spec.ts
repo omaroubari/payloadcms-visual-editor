@@ -8,9 +8,10 @@ import type { ContentSourceMap, RichTextValue } from '../../src/index.js'
 
 import { visualEditorMutationHandler } from '../../src/endpoints/visualEditorMutationHandler.js'
 import { createEditableAttrs } from '../../src/index.js'
-import { applyPatchesToDocument } from '../../src/utils/payloodcms-patches.js'
+import { parsePatches } from '../../src/utils/parse-patches.js'
+import { applyPatchesToDocument } from '../../src/utils/payloadcms-patches.js'
 import { isRichTextValue } from '../../src/utils/rich-text.js'
-import { buildSourceMap } from '../../src/utils/source-map.js'
+import { buildEditableFieldMap, buildSourceMap } from '../../src/utils/source-map.js'
 
 let payload: Payload
 
@@ -183,59 +184,33 @@ describe('Preview source map integration', () => {
 })
 
 describe('Visual editor save mutation', () => {
-  test('applyPatchesToDocument updates an existing string path and rejects invalid patches', () => {
-    expect(
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: 'title', value: 'Updated Home' }],
-      ),
-    ).toMatchObject({
+  function applyPagePatches(document: Record<string, unknown>, input: unknown) {
+    const patches = parsePatches(input)
+    const fields = buildEditableFieldMap(payload.collections.pages.config.fields, document)
+    return applyPatchesToDocument(document, patches, fields)
+  }
+
+  test('applies typed patches only to editable fields in the page schema', () => {
+    const document = { title: 'Home', views: 10 }
+    expect(applyPagePatches(document, [{ path: 'title', value: 'Updated Home' }])).toMatchObject({
       title: 'Updated Home',
     })
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: 'hero.heading', value: 'Updated Home' }],
-      ),
-    ).toThrow('must resolve to an existing string field')
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: '', value: 'Updated Home' }],
-      ),
-    ).toThrow('Patch path is required')
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: 'title', value: 123 } as never],
-      ),
-    ).toThrow('Patch value for "title" must be a string')
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-          views: 10,
-        },
-        [{ path: 'views', value: 'Ten' }],
-      ),
-    ).toThrow('must resolve to an existing string field')
+    for (const path of ['hero.heading', 'views']) {
+      expect(() => applyPagePatches(document, [{ path, value: 'Ten' }])).toThrow(
+        'Patch path does not resolve to an editable field',
+      )
+    }
+    expect(() => applyPagePatches(document, [{ path: '', value: 'Home' }])).toThrow(
+      'Patch path is required',
+    )
+    expect(() => applyPagePatches(document, [{ path: 'title', value: 123 }])).toThrow(
+      'Patch value for "title" must be a string',
+    )
   })
 
   test('applyPatchesToDocument updates existing nested string paths', () => {
     expect(
-      applyPatchesToDocument(
+      applyPagePatches(
         {
           hero: {
             heading: 'Build 10x Faster with Mist',
@@ -359,11 +334,19 @@ describe('Visual editor save mutation', () => {
     const user = userResult.docs[0]
 
     for (const patches of [
+      [null],
+      [123],
+      [{}],
+      [
+        { path: 'title', value: 'Do not persist' },
+        { path: 'hero.subheading', value: false },
+      ],
       [{ path: '', value: 'Missing path' }],
       [{ path: 'title', value: 123 }],
       [{ op: 'replace', path: 'title', value: 'Unsupported operation' }],
       [{ path: 'hero.links', value: 'Unsupported non-string target' }],
       [{ path: 'hero.type', value: 'none' }],
+      [{ fieldType: 'text', path: 'hero.type', value: 'none' }],
       [{ path: 'layout.0.header.root.children.0.children.0.text', value: 'Nested text node' }],
       [{ path: 'layout.0.header', value: 'Invalid rich-text value' }],
       [{ path: 'title', value: { root: { type: 'root', children: [], version: 1 } } }],
@@ -398,6 +381,52 @@ describe('Visual editor save mutation', () => {
     })
 
     expect(draftPage.title).toBe('Home')
+  })
+
+  test('returns each schema mismatch without updating a valid sibling', async () => {
+    const {
+      docs: [page],
+    } = await payload.find({
+      collection: 'pages',
+      draft: true,
+      limit: 1,
+      where: { slug: { equals: 'home' } },
+    })
+    const {
+      docs: [user],
+    } = await payload.find({
+      collection: 'users',
+      limit: 1,
+      where: { email: { equals: 'dev@payloadcms.com' } },
+    })
+    const response = await visualEditorMutationHandler({
+      headers: new Headers(),
+      json: () =>
+        Promise.resolve({
+          id: page.id,
+          action: 'save',
+          collection: 'pages',
+          patches: [
+            { path: 'title', value: 'Do not persist' },
+            { path: 'hero.type', value: 'none' },
+            { path: 'layout.0.header', value: 'Flattened' },
+            { path: 'hero.subheading', value: { root: { type: 'root', children: [] } } },
+          ],
+        }),
+      payload,
+      user,
+    } as never)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({
+      fieldErrors: [
+        { path: 'hero.type' },
+        { path: 'layout.0.header' },
+        { path: 'hero.subheading' },
+      ],
+      path: 'hero.type',
+    })
+    const draft = await payload.findByID({ id: page.id, collection: 'pages', draft: true })
+    expect(draft.title).toBe(page.title)
   })
 
   test('saves and publishes a block heading without dropping its paragraph', async () => {

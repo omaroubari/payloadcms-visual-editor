@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { applyPatchesToDocument } from './payloodcms-patches.js'
+import { applyPatchesToDocument } from './payloadcms-patches.js'
 import { createParagraphNode, createTextNode } from './rich-text-nodes.js'
 
 function documentWithLink(url = '/start', value: unknown = 42) {
@@ -27,7 +27,10 @@ describe('rich text patches', () => {
     const value = documentWithLink()
     const link = value.root.children[0].children![0]
     link.children = [createTextNode('Read '), { ...createTextNode('more'), format: 1 }]
-    const patch = () => applyPatchesToDocument({ body }, [{ path: 'body', value }])
+    const patch = () =>
+      applyPatchesToDocument({ body }, [{ path: 'body', value }], {
+        body: { type: 'richText', value: body },
+      })
     expect(patch().body).toEqual(value)
     link.children[0].style = 'color: red'
     expect(patch).toThrow()
@@ -36,7 +39,9 @@ describe('rich text patches', () => {
   it('uses stored upload references even when preview data is populated', () => {
     const body = documentWithLink()
     const value = documentWithLink('/next', { id: 42, url: '/image.jpg' })
-    const result = applyPatchesToDocument({ body }, [{ path: 'body', value }])
+    const result = applyPatchesToDocument({ body }, [{ path: 'body', value }], {
+      body: { type: 'richText', value: body },
+    })
     expect(result.body).toEqual(documentWithLink('/next'))
     expect(body).toEqual(documentWithLink())
   })
@@ -46,7 +51,11 @@ describe('rich text patches', () => {
     const truncated = documentWithLink()
     truncated.root.children.pop()
     for (const value of [truncated, documentWithLink('javascript:alert(1)')]) {
-      expect(() => applyPatchesToDocument({ body }, [{ path: 'body', value }])).toThrow()
+      expect(() =>
+        applyPatchesToDocument({ body }, [{ path: 'body', value }], {
+          body: { type: 'richText', value: body },
+        }),
+      ).toThrow()
     }
   })
 
@@ -55,6 +64,10 @@ describe('rich text patches', () => {
     const value = {
       root: { type: 'root', children: [createParagraphNode([createTextNode('Hi')])] },
     }
-    expect(applyPatchesToDocument({ body }, [{ path: 'body', value }])).toEqual({ body: value })
+    expect(
+      applyPatchesToDocument({ body }, [{ path: 'body', value }], {
+        body: { type: 'richText', value: body },
+      }),
+    ).toEqual({ body: value })
   })
 })
