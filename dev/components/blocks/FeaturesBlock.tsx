@@ -1,7 +1,6 @@
-import type { EditableBlock } from './RenderBlocks.js'
-import { RichText } from '@/components/RichText'
 import type { FeaturesBlock as FeaturesBlockType } from '@/payload-types'
 
+import { RichText } from '@/components/RichText'
 import { Button } from 'dev/components/ui/button'
 import { Card } from 'dev/components/ui/card'
 import { cn } from 'dev/lib/utils'
@@ -15,6 +14,8 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react'
+
+import type { EditableBlock } from './RenderBlocks.js'
 
 const iconMap = {
   calendarCheck: CalendarCheck,
@@ -148,9 +149,9 @@ const renderIllustration = (illustration?: FeaturesBlockType['features'][0]['ill
 
 export const FeaturesBlock = ({
   editable,
-  header,
   features,
-}: FeaturesBlockType & EditableBlock) => {
+  header,
+}: EditableBlock & FeaturesBlockType) => {
   if (!header || !features?.length) {
     return null
   }
@@ -160,7 +161,7 @@ export const FeaturesBlock = ({
       <div className="py-24">
         <div className="mx-auto w-full max-w-5xl px-6">
           <div className="max-w-3xl">
-            <RichText {...editable('header')} data={header} className="[&_p]:max-w-2xl" />
+            <RichText {...editable('header')} className="[&_p]:max-w-2xl" data={header} />
           </div>
 
           <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

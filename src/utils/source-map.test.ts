@@ -1,30 +1,30 @@
-import { describe, expect, it } from 'vitest'
-
 import type { Field } from 'payload'
+
+import { describe, expect, it } from 'vitest'
 
 import { buildSourceMap } from './source-map.js'
 
 function createTextField(name: string): Field {
-  return { type: 'text', name, localized: false } as Field
+  return { name, type: 'text', localized: false } as Field
 }
 
 function createTextareaField(name: string): Field {
-  return { type: 'textarea', name, localized: false } as Field
+  return { name, type: 'textarea', localized: false } as Field
 }
 
 function createGroupField(name: string, fields: Field[]): Field {
-  return { type: 'group', name, fields } as Field
+  return { name, type: 'group', fields } as Field
 }
 
 function createCollapsibleField(label: string, fields: Field[]): Field {
-  return { type: 'collapsible', label, fields } as Field
+  return { type: 'collapsible', fields, label } as Field
 }
 
 function createRowField(fields: Field[]): Field {
   return { type: 'row', fields } as Field
 }
 
-function createTabsField(tabs: Array<{ name?: string; fields: Field[] }>): Field {
+function createTabsField(tabs: Array<{ fields: Field[]; name?: string }>): Field {
   return { type: 'tabs', tabs: tabs.map((t) => ({ ...t, label: t.name || 'tab' })) } as Field
 }
 
@@ -165,40 +165,40 @@ describe('buildSourceMap', () => {
   describe('mixed types', () => {
     it('includes plain text and only includes rich text with a Lexical value', () => {
       const lexical = {
-        root: { children: [], direction: null, format: '', indent: 0, type: 'root', version: 1 },
+        root: { type: 'root', children: [], direction: null, format: '', indent: 0, version: 1 },
       }
       const fields: Field[] = [
         createTextField('textField'),
         createTextareaField('textareaField'),
-        { type: 'select', name: 'selectField', options: ['a', 'b'] } as Field,
-        { type: 'richText', name: 'richTextField' } as Field,
-        createGroupField('group', [{ type: 'richText', name: 'content' }]),
-        { type: 'json', name: 'jsonField' } as Field,
-        { type: 'relationship', name: 'relationshipField' } as Field,
-        { type: 'upload', name: 'uploadField' } as Field,
-        { type: 'array', name: 'arrayField', fields: [] } as Field,
-        { type: 'blocks', name: 'blocksField', blocks: [] } as Field,
+        { name: 'selectField', type: 'select', options: ['a', 'b'] } as Field,
+        { name: 'richTextField', type: 'richText' } as Field,
+        createGroupField('group', [{ name: 'content', type: 'richText' }]),
+        { name: 'jsonField', type: 'json' } as Field,
+        { name: 'relationshipField', type: 'relationship' } as Field,
+        { name: 'uploadField', type: 'upload' } as Field,
+        { name: 'arrayField', type: 'array', fields: [] } as Field,
+        { name: 'blocksField', type: 'blocks', blocks: [] } as Field,
       ]
 
       const document = {
-        textField: 'text value',
-        textareaField: 'textarea value',
-        selectField: 'a',
-        richTextField: [{ children: [{ text: 'rich' }] }],
+        arrayField: [],
+        blocksField: [],
         group: { content: lexical },
         jsonField: lexical,
         relationshipField: 'rel-id',
+        richTextField: [{ children: [{ text: 'rich' }] }],
+        selectField: 'a',
+        textareaField: 'textarea value',
+        textField: 'text value',
         uploadField: 'file-id',
-        arrayField: [],
-        blocksField: [],
       }
 
       const result = buildSourceMap(fields, document)
 
       expect(result).toEqual({
         'group.content': lexical,
-        textField: 'text value',
         textareaField: 'textarea value',
+        textField: 'text value',
       })
     })
   })

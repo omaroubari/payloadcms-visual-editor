@@ -1,9 +1,10 @@
+import type { ContentSourceMap } from 'payload-visual-editor'
+
 import configPromise from '@payload-config'
 import { RenderBlocks } from 'dev/components/blocks/RenderBlocks.js'
 import { RenderHero } from 'dev/heros/RenderHero'
 import { draftMode } from 'next/headers'
 import { getPayload } from 'payload'
-import type { ContentSourceMap } from 'payload-visual-editor'
 import { VisualEditorToolbar } from 'payload-visual-editor/client'
 
 type Args = {
@@ -52,7 +53,9 @@ export default async function Page({ params: paramsPromise }: Args) {
     </main>
   )
 
-  if (!draft || !page._sourceMap) return content
+  if (!draft || !page._sourceMap) {
+    return content
+  }
 
   return (
     <>

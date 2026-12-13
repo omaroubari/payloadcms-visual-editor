@@ -89,10 +89,12 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
       (patch) => typeof patch?.path !== 'string' || !Object.hasOwn(sourceMap, patch.path),
     )
     if (invalid.length) {
-      throw new PatchFieldError(invalid.map((patch) => ({
-        path: typeof patch?.path === 'string' ? patch.path : '',
-        message: 'Patch path does not resolve to an editable field',
-      })))
+      throw new PatchFieldError(
+        invalid.map((patch) => ({
+          message: 'Patch path does not resolve to an editable field',
+          path: typeof patch?.path === 'string' ? patch.path : '',
+        })),
+      )
     }
 
     const data = buildPatchedUpdateData(currentDocument, body.patches)
@@ -120,19 +122,19 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
   } catch (error) {
     // This module is also bundled by frontend imports of the plugin entry point.
     // Keep Payload server code out of that bundle.
-    const errors = (error as ValidationError | null)?.data?.errors
+    const errors = (error as null | ValidationError)?.data?.errors
     const fieldErrors =
       error instanceof PatchFieldError
         ? error.errors
         : Array.isArray(errors)
           ? errors
               .filter(({ path }) => body.patches.some((patch) => patch.path === path))
-              .map(({ path, message }) => ({ path, message }))
+              .map(({ message, path }) => ({ message, path }))
           : []
 
     if (fieldErrors.length) {
       const { message, path } = fieldErrors[0]
-      return Response.json({ error: message, path, fieldErrors }, { status: 400 })
+      return Response.json({ error: message, fieldErrors, path }, { status: 400 })
     }
 
     const message =

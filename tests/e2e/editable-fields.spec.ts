@@ -39,7 +39,7 @@ test.describe('Editable field identification', () => {
   })
 
   test('anchors rich text beside the click and flips above near the bottom', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.setViewportSize({ height: 800, width: 1280 })
     await login(page)
     await enterHomePreview(page)
     await openToolbar(page)
@@ -160,7 +160,7 @@ test.describe('Editable field identification', () => {
 
     const toolbar = page.locator(toolbarSelector)
     const opener = toolbar.getByRole('button', { name: 'Start feedback mode' })
-    const save = toolbar.getByRole('button', { exact: true, name: 'Save' })
+    const save = toolbar.getByRole('button', { name: 'Save', exact: true })
     const annotationToggle = toolbar.locator('#toggle-annotate-mode button')
 
     await opener.press('Enter')
@@ -223,9 +223,9 @@ test.describe('Editable field identification', () => {
         const low = Math.min(before.width, after.width)
         const high = Math.max(before.width, after.width)
         return {
-          widthChange: after.width - before.width,
-          shift,
           interpolated: frames.some(({ width }) => width > low + 2 && width < high - 2),
+          shift,
+          widthChange: after.width - before.width,
         }
       })
 
@@ -268,16 +268,16 @@ test.describe('Editable field identification', () => {
         })
       }
       return {
-        startedClipped: frames[0].clipped,
         finishedUnclipped: !frames.at(-1)!.clipped,
         fullSizeThroughout: frames.every(({ fullSize }) => fullSize),
+        startedClipped: frames[0].clipped,
       }
     })
 
     expect(reveal).toEqual({
-      startedClipped: true,
       finishedUnclipped: true,
       fullSizeThroughout: true,
+      startedClipped: true,
     })
   })
 

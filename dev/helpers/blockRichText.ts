@@ -1,31 +1,31 @@
 export const richTextNode = (text: string, format = 0) => ({
   type: 'text',
-  version: 1,
   detail: 0,
   format,
   mode: 'normal',
   style: '',
   text,
+  version: 1,
 })
 
 export function blockRichText(
-  heading: string | null,
-  description: string | null,
+  heading: null | string,
+  description: null | string,
   tag: 'h2' | 'h3' = 'h2',
 ) {
   const element = { direction: null, format: '' as const, indent: 0, version: 1 }
   const children = []
   if (heading) {
-    children.push({ ...element, type: 'heading', tag, children: [richTextNode(heading)] })
+    children.push({ ...element, type: 'heading', children: [richTextNode(heading)], tag })
   }
   if (description) {
     for (const line of description.split(/\r?\n/)) {
       children.push({
         ...element,
         type: 'paragraph',
+        children: line ? [richTextNode(line)] : [],
         textFormat: 0,
         textStyle: '',
-        children: line ? [richTextNode(line)] : [],
       })
     }
   }

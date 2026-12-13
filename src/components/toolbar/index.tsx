@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 
 import type { Annotation, PayloadCMSDocument, PendingAnnotation } from '../../types.js'
 import type { AnnotationPopupCSSHandle } from '../annotation-popup-css/index.js'
+import type { ReactComponentMode } from './toolbar-settings.js'
 
 import { buildAnnotation } from '../../utils/build-annotation.js'
 import {
@@ -17,11 +18,11 @@ import {
   getNearbyElements,
   getNearbyText,
 } from '../../utils/element-identification.js'
-import { annotationLabel, type EditableValue, isRichTextValue } from '../../utils/rich-text.js'
-import { identifyPayloadField } from '../../utils/payload-field-identification.js'
 import { originalRequestAnimationFrame, originalSetTimeout } from '../../utils/freeze-animations.js'
 import { generateOutput, OUTPUT_TO_REACT_MODE } from '../../utils/generate-output.js'
+import { identifyPayloadField } from '../../utils/payload-field-identification.js'
 import { type FieldError, generatePatches } from '../../utils/payloodcms-patches.js'
+import { annotationLabel, type EditableValue, isRichTextValue } from '../../utils/rich-text.js'
 import { loadToolbarHidden, saveToolbarHidden } from '../../utils/storage.js'
 import {
   deleteAnnotation as deleteAnnotationFromServer,
@@ -50,7 +51,6 @@ import {
 import { SettingsPanel } from './settings-panel/index.js'
 import styles from './styles.module.scss'
 import { ToolbarCloseButton, ToolbarLauncherIcon } from './toolbar-launcher/index.js'
-import type { ReactComponentMode } from './toolbar-settings.js'
 import { ANNOTATION_INTEGRATIONS_ENABLED, loadToolbarSettings } from './toolbar-settings.js'
 import { useToolbarAnnotations } from './use-toolbar-annotations.js'
 import { useToolbarPosition } from './use-toolbar-position.js'
@@ -621,9 +621,7 @@ export function VisualEditorToolbar({
         return
       }
 
-      const richMarker = isEditCmsMode
-        ? closestCrossingShadow(target, '[data-payload-path]')
-        : null
+      const richMarker = isEditCmsMode ? closestCrossingShadow(target, '[data-payload-path]') : null
       let initialValue: EditableValue = ''
       if (richMarker instanceof HTMLElement && richMarker.dataset.payloadRichText !== undefined) {
         // Parse once on click, never on mousemove. A malformed marker must not
@@ -632,7 +630,9 @@ export function VisualEditorToolbar({
         e.stopPropagation()
         try {
           const value: unknown = JSON.parse(richMarker.dataset.payloadRichText)
-          if (!isRichTextValue(value)) return
+          if (!isRichTextValue(value)) {
+            return
+          }
           initialValue = value
         } catch {
           return
@@ -651,9 +651,10 @@ export function VisualEditorToolbar({
         // Still create annotation on the interactive element
       }
 
-      const elementUnder = typeof initialValue !== 'string' && richMarker instanceof HTMLElement
-        ? richMarker
-        : deepElementFromPoint(e.clientX, e.clientY)
+      const elementUnder =
+        typeof initialValue !== 'string' && richMarker instanceof HTMLElement
+          ? richMarker
+          : deepElementFromPoint(e.clientX, e.clientY)
       if (!elementUnder) {
         return
       }
@@ -1006,9 +1007,7 @@ export function VisualEditorToolbar({
       const updatedAnnotation: Annotation = {
         ...annotation,
         comment: annotationLabel(value),
-        ...(annotation.payloadCMS
-          ? { payloadCMS: { ...annotation.payloadCMS, value } }
-          : {}),
+        ...(annotation.payloadCMS ? { payloadCMS: { ...annotation.payloadCMS, value } } : {}),
       }
 
       setRequestError((error) => (error?.id === pendingAnnotation.id ? null : error))
@@ -1200,7 +1199,7 @@ export function VisualEditorToolbar({
           if (Array.isArray(payload?.fieldErrors)) {
             failures = payload.fieldErrors
           } else if (payload?.path) {
-            failures = [{ path: payload.path, message: reason }]
+            failures = [{ message: reason, path: payload.path }]
           }
           throw new Error(reason)
         }
@@ -1233,7 +1232,9 @@ export function VisualEditorToolbar({
         const verb = requestAction === 'publish' ? 'publish' : 'save'
         const errors = new Map<Annotation['payloadCMS'], string>()
         for (const { payloadCMS } of submitted) {
-          if (!payloadCMS) continue
+          if (!payloadCMS) {
+            continue
+          }
           const messages = failures
             .filter(({ path }) => path === payloadCMS.path)
             .map(({ message }) => message)
@@ -1539,9 +1540,9 @@ export function VisualEditorToolbar({
                   id="toggle-annotate-mode"
                 >
                   <button
-                    className={styles.controlButton}
                     aria-label="Annotate mode"
                     aria-pressed={isAnnotateMode}
+                    className={styles.controlButton}
                     data-active={isAnnotateMode}
                     data-content-edit={isEditCmsMode || undefined}
                     disabled={Boolean(pendingAnnotation) || sendState.state === 'sending'}
@@ -1623,9 +1624,9 @@ export function VisualEditorToolbar({
               {isEditCmsMode && hasDrafts && (
                 <div className={styles.buttonWrapper} id="save-draft">
                   <button
+                    aria-busy={sendState.action === 'save' && sendState.state === 'sending'}
                     aria-label="Save"
                     className={`${styles.controlButton} ${styles.actionButton} ${styles.saveActionButton} ${sendState.action === 'save' && ['failed', 'sent'].includes(sendState.state) ? styles.statusShowing : ''}`}
-                    aria-busy={sendState.action === 'save' && sendState.state === 'sending'}
                     data-error={saveFailed}
                     data-no-hover={
                       sendState.action === 'save' &&
@@ -1651,9 +1652,9 @@ export function VisualEditorToolbar({
               {isEditCmsMode ? (
                 <div className={styles.buttonWrapper} id={hasDrafts ? 'publish' : 'save'}>
                   <button
+                    aria-busy={sendState.action === 'publish' && sendState.state === 'sending'}
                     aria-label={hasDrafts ? 'Publish' : 'Save'}
                     className={`${styles.controlButton} ${styles.actionButton} ${hasDrafts ? styles.publishActionButton : styles.saveActionButton} ${sendState.action === 'publish' && (sendState.state === 'sent' || sendState.state === 'failed') ? styles.statusShowing : ''}`}
-                    aria-busy={sendState.action === 'publish' && sendState.state === 'sending'}
                     data-error={publishFailed}
                     data-no-hover={
                       sendState.action === 'publish' &&
@@ -1828,7 +1829,12 @@ export function VisualEditorToolbar({
     </div>,
     document.body,
   )
-  return <>{children}{toolbar}</>
+  return (
+    <>
+      {children}
+      {toolbar}
+    </>
+  )
 }
 
 function FailureSuffix() {

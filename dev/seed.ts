@@ -59,11 +59,11 @@ export const seed = async (payload: Payload) => {
       layout: [
         {
           blockType: 'content',
+          eyebrow: 'Smart Editor',
           header: blockRichText(
             'Ask Mist to Edit Anything',
             'Efficient content creation is our mission. With Mist, you can edit text, generate code snippets, format documents, create visualizations from data, and keep your workflow moving.',
           ),
-          eyebrow: 'Smart Editor',
           items: [
             {
               illustration: 'code',
@@ -85,10 +85,6 @@ export const seed = async (payload: Payload) => {
         },
         {
           blockType: 'features',
-          header: blockRichText(
-            'Empowering developers with AI-driven solutions',
-            'Mix AI-powered building blocks to move from idea to shipped interface faster.',
-          ),
           features: [
             {
               description:
@@ -112,6 +108,10 @@ export const seed = async (payload: Payload) => {
               title: 'Contextual AI Assistant',
             },
           ],
+          header: blockRichText(
+            'Empowering developers with AI-driven solutions',
+            'Mix AI-powered building blocks to move from idea to shipped interface faster.',
+          ),
         },
         {
           blockType: 'testimonials',
@@ -226,8 +226,8 @@ export const seed = async (payload: Payload) => {
     await payload.create({
       collection: 'posts',
       data: {
-        excerpt: 'This post is saved directly because it does not use drafts.',
         slug: 'non-draft-post',
+        excerpt: 'This post is saved directly because it does not use drafts.',
         title: 'Non Draft Post',
       } as never,
     })

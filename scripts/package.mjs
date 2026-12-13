@@ -31,9 +31,14 @@ try {
 
   const archive = join(temp, 'npm', file)
   writeFileSync(join(temp, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
-  const peers = ['payload', 'react', 'react-dom', '@types/react', '@payloadcms/richtext-lexical'].map(
-    (name) => name + '@' + pkg.devDependencies[name],
-  )
+  const peers = [
+    'payload',
+    'react',
+    'react-dom',
+    '@types/react',
+    '@payloadcms/richtext-lexical',
+    'next',
+  ].map((name) => name + '@' + pkg.devDependencies[name])
   run(
     'npm',
     [
@@ -89,7 +94,8 @@ try {
   const result = await build({
     absWorkingDir: temp,
     stdin: {
-      contents: "export { VisualEditorToolbar, withVisualEditing, useRichTextPreview } from 'payloadcms-visual-editor/client'",
+      contents:
+        "export { VisualEditorToolbar, withVisualEditing, useRichTextPreview } from 'payloadcms-visual-editor/client'",
       resolveDir: temp,
     },
     bundle: true,

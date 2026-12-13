@@ -1,8 +1,9 @@
-import type { EditableBlock } from './RenderBlocks.js'
-import { RichText } from '@/components/RichText'
 import type { CallToActionSectionBlock } from '@/payload-types.js'
 
 import { CMSLink } from '@/components/CMSLink'
+import { RichText } from '@/components/RichText'
+
+import type { EditableBlock } from './RenderBlocks.js'
 
 export const CTABlock = ({ editable, header, links }: CallToActionSectionBlock & EditableBlock) => {
   if (!header && !links?.length) {
@@ -16,8 +17,8 @@ export const CTABlock = ({ editable, header, links }: CallToActionSectionBlock &
           <div className="space-y-6 text-center">
             <RichText
               {...editable('header')}
-              data={header}
               className="[&_p]:mx-auto [&_p]:max-w-2xl [&_h2]:text-3xl lg:[&_h2]:text-4xl"
+              data={header}
             />
             {links?.length ? (
               <div className="flex flex-wrap justify-center gap-3">

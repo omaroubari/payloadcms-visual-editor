@@ -1,11 +1,12 @@
-import type { EditableBlock } from './RenderBlocks.js'
-import { RichText } from '@/components/RichText'
 import type { ContentSectionBlock } from '@/payload-types'
 
+import { RichText } from '@/components/RichText'
 import { Button } from 'dev/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from 'dev/components/ui/toggle-group'
 import { cn } from 'dev/lib/utils'
 import { Bold, Calendar1, Ellipsis, Italic, Strikethrough, Underline } from 'lucide-react'
+
+import type { EditableBlock } from './RenderBlocks.js'
 
 const ScheduleIllustration = ({ className }: { className?: string }) => {
   return (
@@ -70,8 +71,8 @@ const CodeIllustration = ({ className }: { className?: string }) => {
 
 export const ContentBlock = ({
   editable,
-  header,
   eyebrow,
+  header,
   items,
 }: ContentSectionBlock & EditableBlock) => {
   if (!header || !items?.length) {
@@ -84,7 +85,7 @@ export const ContentBlock = ({
         <div className="mx-auto w-full max-w-5xl px-6">
           <div>
             {eyebrow ? <span className="text-primary">{eyebrow}</span> : null}
-            <RichText {...editable('header')} data={header} className="mb-12 mt-4" />
+            <RichText {...editable('header')} className="mb-12 mt-4" data={header} />
           </div>
 
           <div className="border-foreground/5 space-y-6 [--color-border:color-mix(in_oklab,var(--color-foreground)10%,transparent)] sm:space-y-0 sm:divide-y">

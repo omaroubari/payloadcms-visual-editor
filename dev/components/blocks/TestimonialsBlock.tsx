@@ -1,15 +1,17 @@
-import type { EditableBlock } from './RenderBlocks.js'
-import { RichText } from '@/components/RichText'
 import type { TestimonialsBlock as TestimonialsBlockType } from '@/payload-types'
+
+import { RichText } from '@/components/RichText'
 import { Avatar, AvatarFallback, AvatarImage } from 'dev/components/ui/avatar'
 import { cn } from 'dev/lib/utils'
 import { Star } from 'lucide-react'
+
+import type { EditableBlock } from './RenderBlocks.js'
 
 export const TestimonialsBlock = ({
   editable,
   header,
   items,
-}: TestimonialsBlockType & EditableBlock) => {
+}: EditableBlock & TestimonialsBlockType) => {
   if (!items?.length) {
     return null
   }
@@ -18,7 +20,7 @@ export const TestimonialsBlock = ({
     <section>
       <div className="py-24">
         <div className="@container mx-auto w-full max-w-5xl px-6">
-          <RichText {...editable('header')} data={header} className="mb-12 max-w-2xl" />
+          <RichText {...editable('header')} className="mb-12 max-w-2xl" data={header} />
           <div className="@lg:grid-cols-2 @3xl:grid-cols-3 @3xl:gap-12 grid gap-6">
             {items.map((testimonial, index) => {
               const stars = Number(testimonial.stars ?? '5')

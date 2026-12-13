@@ -1,6 +1,7 @@
 import type { Page } from '@/payload-types.js'
 
 import { type ContentSourceMap, createEditableAttrs } from 'payload-visual-editor'
+
 import { ContentBlock } from './ContentBlock.js'
 import { CTABlock } from './CTABlock.js'
 import { FAQsBlock } from './FAQsBlock.js'
@@ -18,7 +19,9 @@ type RenderBlocksProps = {
 }
 
 export const RenderBlocks = ({ blocks, sourceMap }: RenderBlocksProps) => {
-  if (!blocks?.length) return null
+  if (!blocks?.length) {
+    return null
+  }
 
   const attrs = createEditableAttrs(sourceMap)
   return (
@@ -31,14 +34,14 @@ export const RenderBlocks = ({ blocks, sourceMap }: RenderBlocksProps) => {
             return <ContentBlock {...block} editable={editable} key={key} />
           case 'cta':
             return <CTABlock {...block} editable={editable} key={key} />
-          case 'features':
-            return <FeaturesBlock {...block} editable={editable} key={key} />
           case 'faqs':
             return <FAQsBlock {...block} editable={editable} key={key} />
-          case 'testimonials':
-            return <TestimonialsBlock {...block} editable={editable} key={key} />
+          case 'features':
+            return <FeaturesBlock {...block} editable={editable} key={key} />
           case 'mediaBlock':
             return <MediaBlock {...block} key={key} />
+          case 'testimonials':
+            return <TestimonialsBlock {...block} editable={editable} key={key} />
         }
       })}
     </div>

@@ -1,10 +1,10 @@
-import { blockRichText, richTextNode } from '../../dev/helpers/blockRichText.js'
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
 import type { Page as ContentPage } from '../../dev/payload-types.js'
 
+import { blockRichText, richTextNode } from '../../dev/helpers/blockRichText.js'
 import {
   enterHomePreview,
   login,
@@ -17,7 +17,7 @@ const mutationPath = '/api/payload-visual-editor'
 
 async function getHomeDocumentId(page: Page) {
   const response = await page.request.get('/api/pages', {
-    params: { 'where[slug][equals]': 'home', limit: 1 },
+    params: { limit: 1, 'where[slug][equals]': 'home' },
   })
   await expect(response).toBeOK()
 
@@ -28,7 +28,7 @@ async function getHomeDocumentId(page: Page) {
 
 async function readDocument(page: Page, id: ContentPage['id'], draft = false) {
   const response = await page.request.get(`/api/pages/${id}`, {
-    params: { draft: String(draft), depth: 0 },
+    params: { depth: 0, draft: String(draft) },
   })
   await expect(response).toBeOK()
   return (await response.json()) as ContentPage
@@ -36,7 +36,7 @@ async function readDocument(page: Page, id: ContentPage['id'], draft = false) {
 
 async function saveLayout(page: Page, id: ContentPage['id'], blocks: ContentPage['layout']) {
   const response = await page.request.patch(`/api/pages/${id}?draft=true`, {
-    data: { layout: blocks, _status: 'draft' },
+    data: { _status: 'draft', layout: blocks },
   })
   await expect(response).toBeOK()
 }
@@ -101,7 +101,7 @@ test('saves two edits as one draft and preserves the published fields', async ({
   await expect(subheading).toHaveText(nextSubheading)
 })
 
-test('publishes an edit to both versions and the public page', async ({ page, browser }) => {
+test('publishes an edit to both versions and the public page', async ({ browser, page }) => {
   const id = await getHomeDocumentId(page)
   const nextHeading = `Published heading ${Date.now()}`
 
@@ -136,50 +136,52 @@ test('saves rich text with formatting, a link, and an embedded block', async ({ 
   const { layout } = await readDocument(page, id, true)
   const withEmbed = structuredClone(layout)
   const content = withEmbed[0]
-  if (content.blockType !== 'content') throw new Error('Expected Content')
+  if (content.blockType !== 'content') {
+    throw new Error('Expected Content')
+  }
   content.items[0].richText = {
     root: {
       type: 'root',
-      version: 1,
-      direction: null,
-      format: '',
-      indent: 0,
       children: [
         {
           type: 'paragraph',
-          version: 1,
-          direction: null,
-          format: '',
-          indent: 0,
-          textFormat: 0,
-          textStyle: '',
           children: [
             richTextNode('Launch with confidence', 1),
             richTextNode(' and '),
             {
               type: 'link',
-              version: 3,
+              children: [richTextNode('explore the editor')],
               direction: null,
+              fields: { linkType: 'custom', newTab: false, url: '/admin' },
               format: '',
               indent: 0,
-              fields: { linkType: 'custom', newTab: false, url: '/admin' },
-              children: [richTextNode('explore the editor')],
+              version: 3,
             },
             richTextNode('.'),
           ],
+          direction: null,
+          format: '',
+          indent: 0,
+          textFormat: 0,
+          textStyle: '',
+          version: 1,
         },
         {
           type: 'block',
-          version: 2,
-          format: '',
           fields: {
             id: '679047ba47e05e7f11a7c233',
             blockName: '',
             blockType: 'callout',
             message: 'Preview your content before publishing.',
           },
+          format: '',
+          version: 2,
         },
       ],
+      direction: null,
+      format: '',
+      indent: 0,
+      version: 1,
     },
   }
   await saveLayout(page, id, withEmbed)
@@ -244,7 +246,9 @@ test('edits a block header and a nested Content item in one draft', async ({ pag
   const published = await readDocument(page, id)
   const layout = structuredClone(original.layout)
   const content = layout[0]
-  if (content.blockType !== 'content') throw new Error('Expected Content')
+  if (content.blockType !== 'content') {
+    throw new Error('Expected Content')
+  }
   content.items[1].richText = blockRichText('AI Meeting Scheduler', 'Original schedule', 'h3')
   await saveLayout(page, id, layout)
   try {
@@ -310,8 +314,9 @@ test('edits a block header and a nested Content item in one draft', async ({ pag
     expect(draft.layout.slice(2)).toEqual(original.layout.slice(2))
     const before = original.layout[0]
     const after = draft.layout[0]
-    if (before.blockType !== 'content' || after.blockType !== 'content')
+    if (before.blockType !== 'content' || after.blockType !== 'content') {
       throw new Error('Expected Content')
+    }
     expect(after.items[0]).toEqual(before.items[0])
     expect(after.items[1].illustration).toEqual(before.items[1].illustration)
     await enterHomePreview(page)
@@ -333,19 +338,44 @@ for (const { label, path } of [
     const response = await page.request.post(mutationPath, {
       data: {
         id,
-        collection: 'pages',
         action: 'save',
+        collection: 'pages',
         patches: [{ path, value: 'Invalid edit' }],
       },
     })
 
     expect(response.status()).toBe(400)
     expect(await response.json()).toMatchObject({
-      path,
       error: expect.stringContaining('does not resolve to an editable field'),
+      path,
     })
   })
 }
+
+test('reopens the rich text editor with its rejected draft and field error', async ({ page }) => {
+  await enterHomePreview(page)
+  await openToolbar(page)
+  const path = 'layout.0.header'
+  await page.locator(`[data-payload-path="${path}"] h2`).click()
+  const editor = page.getByRole('dialog', { name: 'Edit rich text' })
+  const heading = editor.getByLabel('Text segment 1', { exact: true })
+  await heading.fill('A staged header')
+  await editor.getByRole('button', { name: 'Apply changes' }).click()
+  await expect(editor).toHaveCount(0)
+  await page.route(`**${mutationPath}`, (route) =>
+    route.fulfill({
+      json: { fieldErrors: [{ message: 'Shorten the header.', path }] },
+      status: 400,
+    }),
+  )
+  await page.locator(toolbarSelector).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByRole('alert')).toContainText('Shorten the header.')
+  await expect(heading).toHaveText('A staged header')
+  await heading.fill('Short')
+  await editor.getByRole('button', { name: 'Apply changes' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(page.locator('[data-annotation-marker][data-error="true"]')).toHaveCount(0)
+})
 
 test('reopens the rejected field and publishes the corrected value', async ({ page }) => {
   await enterHomePreview(page)
@@ -407,8 +437,8 @@ test('keeps a failed draft available for retry when the network drops', async ({
 })
 
 test('offline Save and Publish leave both versions unchanged until retry', async ({
-  page,
   context,
+  page,
 }) => {
   const id = await getHomeDocumentId(page)
   const published = await readDocument(page, id)
@@ -446,8 +476,8 @@ test('returns all rejected paths without publishing the valid edit', async ({ pa
   const response = await page.request.post(mutationPath, {
     data: {
       id,
-      collection: 'pages',
       action: 'publish',
+      collection: 'pages',
       patches: [
         { path: 'hero.heading', value: '' },
         { path: 'title', value: '' },
@@ -459,8 +489,8 @@ test('returns all rejected paths without publishing the valid edit', async ({ pa
   const { fieldErrors } = await response.json()
   expect(fieldErrors).toEqual(
     expect.arrayContaining([
-      { path: 'hero.heading', message: expect.any(String) },
-      { path: 'title', message: expect.any(String) },
+      { message: expect.any(String), path: 'hero.heading' },
+      { message: expect.any(String), path: 'title' },
     ]),
   )
   expect((await readDocument(page, id)).hero).toEqual(before.hero)
@@ -483,13 +513,13 @@ test('marks only rejected edits and clears each error independently', async ({ p
     `**${mutationPath}`,
     (route) =>
       route.fulfill({
-        status: 400,
         json: {
           fieldErrors: [
-            { path: 'hero.heading', message: 'Use a shorter heading.' },
-            { path: 'hero.announcement', message: 'Choose a unique announcement.' },
+            { message: 'Use a shorter heading.', path: 'hero.heading' },
+            { message: 'Choose a unique announcement.', path: 'hero.announcement' },
           ],
         },
+        status: 400,
       }),
     { times: 1 },
   )

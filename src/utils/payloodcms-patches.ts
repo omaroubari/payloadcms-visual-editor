@@ -26,7 +26,7 @@ function getPathSegments(path: string): string[] {
 }
 
 function validatePatch(patch: Record<string, unknown>) {
-  const { path, value, op } = patch
+  const { op, path, value } = patch
 
   if (op !== undefined) {
     throw new Error('Patch operation must be undefined - only "add" is supported')
@@ -127,20 +127,20 @@ export function applyPatchesToDocument<T extends Record<string, unknown>>(
     const current = getValueAtPath(nextDocument as JsonLike, path)
     if (isRichTextValue(current)) {
       if (!isRichTextValue(value)) {
-        errors.push({ path, message: 'Expected a Lexical document' })
+        errors.push({ message: 'Expected a Lexical document', path })
         continue
       }
       try {
         setValueAtPath(nextDocument as JsonLike, path, mergeRichText(current, value))
       } catch (error) {
-        errors.push({ path, message: error instanceof Error ? error.message : 'Invalid rich text' })
+        errors.push({ message: error instanceof Error ? error.message : 'Invalid rich text', path })
       }
     } else if (typeof value !== 'string') {
-      errors.push({ path, message: `PayloadCMSPatch value for "${path}" must be a string` })
+      errors.push({ message: `PayloadCMSPatch value for "${path}" must be a string`, path })
     } else if (typeof current !== 'string') {
       errors.push({
-        path,
         message: `PayloadCMSPatch path "${path}" must resolve to an existing string field`,
+        path,
       })
     } else {
       setValueAtPath(nextDocument as JsonLike, path, value)

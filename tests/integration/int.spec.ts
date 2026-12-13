@@ -68,7 +68,7 @@ afterAll(async () => {
 describe('Preview source map integration', () => {
   test('source maps exclude unsupported fields and plain strings inside rows', () => {
     const content = {
-      root: { children: [], direction: null, format: '', indent: 0, type: 'root', version: 1 },
+      root: { type: 'root', children: [], direction: null, format: '', indent: 0, version: 1 },
     }
 
     const sourceMap = buildSourceMap(
@@ -120,8 +120,8 @@ describe('Preview source map integration', () => {
     )
 
     expect(sourceMap).toEqual({
-      'hero.heading': 'Nested Hero',
       content,
+      'hero.heading': 'Nested Hero',
       summary: 'Editable Summary',
       title: 'Editable Title',
     })
@@ -291,12 +291,13 @@ describe('Visual editor save mutation', () => {
     const response = await visualEditorMutationHandler({
       context: { disableRevalidate: true },
       headers: new Headers(),
-      json: async () => ({
-        id: page.id,
-        action: 'save',
-        collection: 'pages',
-        patches: [{ path: 'title', value: nextTitle }],
-      }),
+      json: () =>
+        Promise.resolve({
+          id: page.id,
+          action: 'save',
+          collection: 'pages',
+          patches: [{ path: 'title', value: nextTitle }],
+        }),
       payload,
       user,
     } as never)
@@ -365,23 +366,24 @@ describe('Visual editor save mutation', () => {
       [{ path: 'hero.type', value: 'none' }],
       [{ path: 'layout.0.header.root.children.0.children.0.text', value: 'Nested text node' }],
       [{ path: 'layout.0.header', value: 'Invalid rich-text value' }],
-      [{ path: 'title', value: { root: { children: [], type: 'root', version: 1 } } }],
+      [{ path: 'title', value: { root: { type: 'root', children: [], version: 1 } } }],
       [
         {
           path: 'layout.0.header',
-          value: { root: { children: [null], type: 'root', version: 1 } },
+          value: { root: { type: 'root', children: [null], version: 1 } },
         },
       ],
     ] as unknown[]) {
       const response = await visualEditorMutationHandler({
         context: { disableRevalidate: true },
         headers: new Headers(),
-        json: async () => ({
-          id: page.id,
-          action: 'save',
-          collection: 'pages',
-          patches,
-        }),
+        json: () =>
+          Promise.resolve({
+            id: page.id,
+            action: 'save',
+            collection: 'pages',
+            patches,
+          }),
         payload,
         user,
       } as never)
@@ -417,7 +419,9 @@ describe('Visual editor save mutation', () => {
     })
 
     const block = page.layout[0]
-    if (block.blockType !== 'content') throw new Error('Expected Content')
+    if (block.blockType !== 'content') {
+      throw new Error('Expected Content')
+    }
     const original = block.header
 
     if (!isRichTextValue(original)) {
@@ -444,12 +448,13 @@ describe('Visual editor save mutation', () => {
       visualEditorMutationHandler({
         context: { disableRevalidate: true },
         headers: new Headers(),
-        json: async () => ({
-          id: page.id,
-          action,
-          collection: 'pages',
-          patches: [{ path: 'layout.0.header', value: content }],
-        }),
+        json: () =>
+          Promise.resolve({
+            id: page.id,
+            action,
+            collection: 'pages',
+            patches: [{ path: 'layout.0.header', value: content }],
+          }),
         payload,
         user,
       } as never)
@@ -457,7 +462,9 @@ describe('Visual editor save mutation', () => {
     const read = async (draft = false) => {
       const doc = await payload.findByID({ id: page.id, collection: 'pages', depth: 0, draft })
       const content = doc.layout[0]
-      if (content.blockType !== 'content') throw new Error('Expected Content')
+      if (content.blockType !== 'content') {
+        throw new Error('Expected Content')
+      }
       return content.header
     }
 
@@ -516,12 +523,13 @@ describe('Visual editor save mutation', () => {
     const response = await visualEditorMutationHandler({
       context: { disableRevalidate: true },
       headers: new Headers(),
-      json: async () => ({
-        id: post.id,
-        action: 'save',
-        collection: 'posts',
-        patches: [{ path: 'title', value: nextTitle }],
-      }),
+      json: () =>
+        Promise.resolve({
+          id: post.id,
+          action: 'save',
+          collection: 'posts',
+          patches: [{ path: 'title', value: nextTitle }],
+        }),
       payload,
       user,
     } as never)
@@ -578,12 +586,13 @@ describe('Visual editor save mutation', () => {
     const response = await visualEditorMutationHandler({
       context: { disableRevalidate: true },
       headers: new Headers(),
-      json: async () => ({
-        id: page.id,
-        action: 'publish',
-        collection: 'pages',
-        patches: [{ path: 'title', value: nextTitle }],
-      }),
+      json: () =>
+        Promise.resolve({
+          id: page.id,
+          action: 'publish',
+          collection: 'pages',
+          patches: [{ path: 'title', value: nextTitle }],
+        }),
       payload,
       user,
     } as never)

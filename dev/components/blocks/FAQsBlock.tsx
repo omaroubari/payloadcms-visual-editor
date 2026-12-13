@@ -1,8 +1,7 @@
-import type { EditableBlock } from './RenderBlocks.js'
-import { RichText } from '@/components/RichText'
 import type { FAQsBlock as FAQsBlockType } from '@/payload-types.js'
 
 import { CMSLink } from '@/components/CMSLink'
+import { RichText } from '@/components/RichText'
 import {
   Accordion,
   AccordionContent,
@@ -10,13 +9,15 @@ import {
   AccordionTrigger,
 } from 'dev/components/ui/accordion'
 
+import type { EditableBlock } from './RenderBlocks.js'
+
 export const FAQsBlock = ({
   editable,
   header,
   items,
   supportLink,
   supportText,
-}: FAQsBlockType & EditableBlock) => {
+}: EditableBlock & FAQsBlockType) => {
   if (!header || !items?.length) {
     return null
   }
@@ -25,7 +26,7 @@ export const FAQsBlock = ({
     <section className="bg-muted py-16 md:py-24">
       <div className="mx-auto max-w-5xl px-4 md:px-6">
         <div>
-          <RichText {...editable('header')} data={header} className="[&_p]:text-balance" />
+          <RichText {...editable('header')} className="[&_p]:text-balance" data={header} />
         </div>
 
         <div className="mt-12">

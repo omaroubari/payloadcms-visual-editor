@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PendingAnnotation } from '../types.js'
 
@@ -35,6 +35,12 @@ function createPendingAnnotation(overrides: Partial<PendingAnnotation> = {}): Pe
 }
 
 describe('buildAnnotation', () => {
+  beforeEach(() => {
+    // Separate calls can straddle a millisecond boundary on a busy runner.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1735689600000)
+    return () => clock.mockRestore()
+  })
+
   it('maps all identity fields from PendingAnnotation', () => {
     const pending = createPendingAnnotation()
     const result = buildAnnotation(pending, 'test comment')
@@ -85,7 +91,7 @@ describe('buildAnnotation', () => {
     expect(result.url).toBeUndefined()
   })
 
-  it('is pure - same inputs produce same outputs', () => {
+  it('uses the same identity for the same inputs at a fixed time', () => {
     const pending = createPendingAnnotation()
     const comment = 'test'
 

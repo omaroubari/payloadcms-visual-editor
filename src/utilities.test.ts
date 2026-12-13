@@ -15,8 +15,8 @@ describe('createEditableAttrs', () => {
   describe('path not in sourceMap', () => {
     it('returns empty object when path does not exist in sourceMap', () => {
       const sourceMap = {
-        title: 'Hello World',
         'hero.heading': 'Welcome',
+        title: 'Hello World',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('nonexistent')).toEqual({})
@@ -28,8 +28,8 @@ describe('createEditableAttrs', () => {
   describe('path in sourceMap', () => {
     it('returns data-payload-path attribute when path exists in sourceMap', () => {
       const sourceMap = {
-        title: 'Hello World',
         'hero.heading': 'Welcome',
+        title: 'Hello World',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('title')).toEqual({ 'data-payload-path': 'title' })
@@ -38,7 +38,7 @@ describe('createEditableAttrs', () => {
 
     it('includes the serialized Lexical document for a rich-text field', () => {
       const content = {
-        root: { children: [], direction: null, format: '', indent: 0, type: 'root', version: 1 },
+        root: { type: 'root', children: [], direction: null, format: '', indent: 0, version: 1 },
       }
 
       expect(createEditableAttrs({ 'hero.content': content })('hero.content')).toEqual({
@@ -51,8 +51,8 @@ describe('createEditableAttrs', () => {
   describe('empty string value in sourceMap', () => {
     it('returns data-payload-path attribute for empty string values (field exists, editable even if empty)', () => {
       const sourceMap = {
-        title: '',
         'hero.subheading': '',
+        title: '',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('title')).toEqual({ 'data-payload-path': 'title' })
@@ -63,8 +63,8 @@ describe('createEditableAttrs', () => {
   describe('returned function is reusable', () => {
     it('can be called multiple times with different paths', () => {
       const sourceMap = {
-        title: 'Hello',
         description: 'World',
+        title: 'Hello',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('title')).toEqual({ 'data-payload-path': 'title' })
