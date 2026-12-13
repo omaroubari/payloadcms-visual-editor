@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      lucide-react:
+        specifier: ^1.8.0
+        version: 1.8.0(react@19.2.4)
     devDependencies:
       '@ai-hero/sandcastle':
         specifier: ^0.5.8
@@ -95,9 +99,6 @@ importers:
       jsdom:
         specifier: 26.1.0
         version: 26.1.0(supports-color@7.2.0)
-      lucide-react:
-        specifier: ^1.8.0
-        version: 1.8.0(react@19.2.4)
       mongodb-memory-server:
         specifier: 10.1.4
         version: 10.1.4(supports-color@7.2.0)

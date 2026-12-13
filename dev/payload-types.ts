@@ -272,11 +272,37 @@ export interface Media {
  */
 export interface ContentSectionBlock {
   eyebrow?: string | null;
-  heading: string;
-  description?: string | null;
+  header: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
   items: {
-    title: string;
-    description: string;
+    richText: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    };
     illustration: 'code' | 'schedule';
     id?: string | null;
   }[];
@@ -289,8 +315,21 @@ export interface ContentSectionBlock {
  * via the `definition` "FeaturesBlock".
  */
 export interface FeaturesBlock {
-  heading: string;
-  description?: string | null;
+  header: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
   features: {
     icon: 'target' | 'calendarCheck' | 'sparkles';
     title: string;
@@ -307,8 +346,21 @@ export interface FeaturesBlock {
  * via the `definition` "TestimonialsBlock".
  */
 export interface TestimonialsBlock {
-  heading?: string | null;
-  description?: string | null;
+  header?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   items: {
     name: string;
     role?: string | null;
@@ -326,8 +378,21 @@ export interface TestimonialsBlock {
  * via the `definition` "FAQsBlock".
  */
 export interface FAQsBlock {
-  heading: string;
-  description?: string | null;
+  header: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
   items: {
     question: string;
     answer: string;
@@ -362,8 +427,21 @@ export interface FAQsBlock {
  * via the `definition` "CallToActionSectionBlock".
  */
 export interface CallToActionSectionBlock {
-  heading: string;
-  description?: string | null;
+  header: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
   links?:
     | {
         link: {
@@ -660,13 +738,11 @@ export interface PagesSelect<T extends boolean = true> {
  */
 export interface ContentSectionBlockSelect<T extends boolean = true> {
   eyebrow?: T;
-  heading?: T;
-  description?: T;
+  header?: T;
   items?:
     | T
     | {
-        title?: T;
-        description?: T;
+        richText?: T;
         illustration?: T;
         id?: T;
       };
@@ -678,8 +754,7 @@ export interface ContentSectionBlockSelect<T extends boolean = true> {
  * via the `definition` "FeaturesBlock_select".
  */
 export interface FeaturesBlockSelect<T extends boolean = true> {
-  heading?: T;
-  description?: T;
+  header?: T;
   features?:
     | T
     | {
@@ -697,8 +772,7 @@ export interface FeaturesBlockSelect<T extends boolean = true> {
  * via the `definition` "TestimonialsBlock_select".
  */
 export interface TestimonialsBlockSelect<T extends boolean = true> {
-  heading?: T;
-  description?: T;
+  header?: T;
   items?:
     | T
     | {
@@ -717,8 +791,7 @@ export interface TestimonialsBlockSelect<T extends boolean = true> {
  * via the `definition` "FAQsBlock_select".
  */
 export interface FAQsBlockSelect<T extends boolean = true> {
-  heading?: T;
-  description?: T;
+  header?: T;
   items?:
     | T
     | {
@@ -745,8 +818,7 @@ export interface FAQsBlockSelect<T extends boolean = true> {
  * via the `definition` "CallToActionSectionBlock_select".
  */
 export interface CallToActionSectionBlockSelect<T extends boolean = true> {
-  heading?: T;
-  description?: T;
+  header?: T;
   links?:
     | T
     | {

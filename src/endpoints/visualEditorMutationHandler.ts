@@ -1,21 +1,24 @@
-import type { CollectionSlug, PayloadHandler, ValidationError } from 'payload'
+import type { PayloadHandler, ValidationError } from 'payload'
+
 import type { PayloadCMSPatch } from '../types.js'
 
-import { buildPatchedUpdateData, PatchFieldError } from '../utils/payloodcms-patches.js'
+import { parsePatches } from '../utils/parse-patches.js'
+import { buildPatchedUpdateData, PatchFieldError } from '../utils/payloadcms-patches.js'
+import { buildEditableFieldMap } from '../utils/source-map.js'
 
-type VisualEditorMutationRequest = {
+type MutationEnvelope = {
   action: 'publish' | 'save'
-  collection: CollectionSlug
+  collection: string
   id: number | string
-  patches: PayloadCMSPatch[]
+  patches: unknown
 }
 
-function isVisualEditorMutationRequest(value: unknown): value is VisualEditorMutationRequest {
+function isMutationEnvelope(value: unknown): value is MutationEnvelope {
   if (!value || typeof value !== 'object') {
     return false
   }
 
-  const candidate = value as Partial<VisualEditorMutationRequest>
+  const candidate = value as Partial<MutationEnvelope>
 
   return (
     (candidate.action === 'save' || candidate.action === 'publish') &&
@@ -25,15 +28,8 @@ function isVisualEditorMutationRequest(value: unknown): value is VisualEditorMut
   )
 }
 
-function collectionHasDrafts(req: Parameters<PayloadHandler>[0], collectionSlug: CollectionSlug) {
-  const collection = req.payload.config.collections.find((entry) => entry.slug === collectionSlug)
-
-  return Boolean(collection?.versions?.drafts)
-}
-
 export const visualEditorMutationHandler: PayloadHandler = async (req) => {
   const user = req.user ?? (await req.payload.auth({ headers: req.headers, req })).user
-  console.log('visual editor handler')
   if (!user) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
@@ -47,18 +43,28 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
     return Response.json({ error: 'Invalid request body' }, { status: 400 })
   }
 
-  const body = await req.json()
+  const body = await req.json().catch(() => null)
 
-  if (!isVisualEditorMutationRequest(body)) {
+  if (!isMutationEnvelope(body)) {
     return Response.json({ error: 'Invalid visual editor mutation payload' }, { status: 400 })
   }
 
-  if (!body.patches.length) {
-    return Response.json({ error: 'At least one patch is required' }, { status: 400 })
-  }
-
+  let patches: PayloadCMSPatch[] = []
   try {
-    const hasDrafts = collectionHasDrafts(req, body.collection)
+    patches = parsePatches(body.patches)
+
+    const collection = req.payload.config.collections.find(
+      (entry) => entry.slug === body.collection,
+    )
+
+    if (!collection?.fields.some((field) => field.type === 'json' && field.name === '_sourceMap')) {
+      return Response.json(
+        { error: 'Collection is not enabled for visual editing' },
+        { status: 400 },
+      )
+    }
+
+    const hasDrafts = Boolean(collection.versions?.drafts)
 
     if (body.action === 'publish' && !hasDrafts) {
       return Response.json(
@@ -69,15 +75,17 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
 
     const currentDocument = (await req.payload.findByID({
       id: body.id,
-      collection: body.collection,
+      collection: collection.slug,
       depth: 0,
       draft: hasDrafts,
+      overrideAccess: false,
       req: operationReq,
+      user,
     })) as unknown as Record<string, unknown>
 
-    const data = buildPatchedUpdateData(currentDocument, body.patches)
+    const fields = buildEditableFieldMap(collection.fields, currentDocument)
+    const data = buildPatchedUpdateData(currentDocument, patches, fields)
 
-    console.log({ data })
     const updateData =
       body.action === 'publish'
         ? {
@@ -88,30 +96,32 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
 
     const updatedDocument = await req.payload.update({
       id: body.id,
-      collection: body.collection,
+      collection: collection.slug,
       data: updateData,
       depth: 0,
       draft: hasDrafts,
+      overrideAccess: false,
       req: operationReq,
+      user,
     })
 
     return Response.json({ doc: updatedDocument })
   } catch (error) {
     // This module is also bundled by frontend imports of the plugin entry point.
     // Keep Payload server code out of that bundle.
-    const errors = (error as ValidationError | null)?.data?.errors
+    const errors = (error as null | ValidationError)?.data?.errors
     const fieldErrors =
       error instanceof PatchFieldError
         ? error.errors
         : Array.isArray(errors)
           ? errors
-              .filter(({ path }) => body.patches.some((patch) => patch.path === path))
-              .map(({ path, message }) => ({ path, message }))
+              .filter(({ path }) => patches.some((patch) => patch.path === path))
+              .map(({ message, path }) => ({ message, path }))
           : []
 
     if (fieldErrors.length) {
       const { message, path } = fieldErrors[0]
-      return Response.json({ error: message, path, fieldErrors }, { status: 400 })
+      return Response.json({ error: message, fieldErrors, path }, { status: 400 })
     }
 
     const message =

@@ -80,11 +80,6 @@
       "count": 2
     }
   },
-  "dev/blocks/Content/config.ts": {
-    "perfectionist/sort-objects": {
-      "count": 1
-    }
-  },
   "dev/blocks/FAQs/config.ts": {
     "perfectionist/sort-objects": {
       "count": 1
@@ -201,11 +196,6 @@
       "count": 1
     }
   },
-  "dev/components/blocks/TestimonialsBlock.tsx": {
-    "perfectionist/sort-union-types": {
-      "count": 7
-    }
-  },
   "dev/fields/defaultLexical.ts": {
     "perfectionist/sort-imports": {
       "count": 1
@@ -258,11 +248,6 @@
   },
   "dev/lib/utils.ts": {
     "@typescript-eslint/no-unsafe-function-type": {
-      "count": 1
-    }
-  },
-  "dev/seed.ts": {
-    "perfectionist/sort-objects": {
       "count": 1
     }
   },
@@ -333,41 +318,9 @@
       "count": 1
     }
   },
-  "src/components/toolbar/index.tsx": {
-    "perfectionist/sort-imports": {
-      "count": 3
-    },
-    "perfectionist/sort-jsx-props": {
-      "count": 3
-    },
-    "perfectionist/sort-objects": {
-      "count": 1
-    }
-  },
-  "src/endpoints/visualEditorMutationHandler.ts": {
-    "perfectionist/sort-imports": {
-      "count": 1
-    },
-    "perfectionist/sort-objects": {
-      "count": 3
-    },
-    "perfectionist/sort-union-types": {
-      "count": 1
-    }
-  },
-  "src/utilities.test.ts": {
-    "perfectionist/sort-objects": {
-      "count": 4
-    }
-  },
   "src/utils/payload-field-identification.test.ts": {
     "perfectionist/sort-imports": {
       "count": 1
-    }
-  },
-  "src/utils/payloodcms-patches.ts": {
-    "perfectionist/sort-objects": {
-      "count": 3
     }
   },
   "src/utils/source-location.test.ts": {
@@ -383,38 +336,12 @@
       "count": 3
     }
   },
-  "src/utils/source-map.test.ts": {
-    "perfectionist/sort-imports": {
-      "count": 1
-    },
-    "perfectionist/sort-object-types": {
-      "count": 1
-    },
-    "perfectionist/sort-objects": {
-      "count": 16
-    }
-  },
   "src/utils/storage.test.ts": {
     "perfectionist/sort-named-imports": {
       "count": 2
     },
     "perfectionist/sort-objects": {
       "count": 35
-    }
-  },
-  "tests/e2e/editable-fields.spec.ts": {
-    "perfectionist/sort-objects": {
-      "count": 5
-    }
-  },
-  "tests/e2e/save-publish.spec.ts": {
-    "perfectionist/sort-objects": {
-      "count": 12
-    }
-  },
-  "tests/integration/int.spec.ts": {
-    "@typescript-eslint/require-await": {
-      "count": 4
     }
   }
 }

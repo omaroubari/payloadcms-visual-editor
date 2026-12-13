@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 
 import type { Page as ContentPage } from '../../dev/payload-types.js'
 
+import { blockRichText, richTextNode } from '../../dev/helpers/blockRichText.js'
 import {
   enterHomePreview,
   login,
@@ -16,7 +17,7 @@ const mutationPath = '/api/payload-visual-editor'
 
 async function getHomeDocumentId(page: Page) {
   const response = await page.request.get('/api/pages', {
-    params: { 'where[slug][equals]': 'home', limit: 1 },
+    params: { limit: 1, 'where[slug][equals]': 'home' },
   })
   await expect(response).toBeOK()
 
@@ -27,10 +28,17 @@ async function getHomeDocumentId(page: Page) {
 
 async function readDocument(page: Page, id: ContentPage['id'], draft = false) {
   const response = await page.request.get(`/api/pages/${id}`, {
-    params: { draft: String(draft), depth: 0 },
+    params: { depth: 0, draft: String(draft) },
   })
   await expect(response).toBeOK()
   return (await response.json()) as ContentPage
+}
+
+async function saveLayout(page: Page, id: ContentPage['id'], blocks: ContentPage['layout']) {
+  const response = await page.request.patch(`/api/pages/${id}?draft=true`, {
+    data: { _status: 'draft', layout: blocks },
+  })
+  await expect(response).toBeOK()
 }
 
 async function applyToolbarAction(page: Page, name: 'Publish' | 'Save') {
@@ -93,7 +101,7 @@ test('saves two edits as one draft and preserves the published fields', async ({
   await expect(subheading).toHaveText(nextSubheading)
 })
 
-test('publishes an edit to both versions and the public page', async ({ page, browser }) => {
+test('publishes an edit to both versions and the public page', async ({ browser, page }) => {
   const id = await getHomeDocumentId(page)
   const nextHeading = `Published heading ${Date.now()}`
 
@@ -119,6 +127,208 @@ test('publishes an edit to both versions and the public page', async ({ page, br
   }
 })
 
+test('saves rich text with formatting, a link, and an embedded block', async ({ page }) => {
+  const id = await getHomeDocumentId(page)
+  const publishedBefore = await readDocument(page, id)
+  const nextText = `Ready to launch ${Date.now()}`
+  const nextURL = '/admin/collections/pages'
+
+  const { layout } = await readDocument(page, id, true)
+  const withEmbed = structuredClone(layout)
+  const content = withEmbed[0]
+  if (content.blockType !== 'content') {
+    throw new Error('Expected Content')
+  }
+  content.items[0].richText = {
+    root: {
+      type: 'root',
+      children: [
+        {
+          type: 'paragraph',
+          children: [
+            richTextNode('Launch with confidence', 1),
+            richTextNode(' and '),
+            {
+              type: 'link',
+              children: [richTextNode('explore the editor')],
+              direction: null,
+              fields: { linkType: 'custom', newTab: false, url: '/admin' },
+              format: '',
+              indent: 0,
+              version: 3,
+            },
+            richTextNode('.'),
+          ],
+          direction: null,
+          format: '',
+          indent: 0,
+          textFormat: 0,
+          textStyle: '',
+          version: 1,
+        },
+        {
+          type: 'block',
+          fields: {
+            id: '679047ba47e05e7f11a7c233',
+            blockName: '',
+            blockType: 'callout',
+            message: 'Preview your content before publishing.',
+          },
+          format: '',
+          version: 2,
+        },
+      ],
+      direction: null,
+      format: '',
+      indent: 0,
+      version: 1,
+    },
+  }
+  await saveLayout(page, id, withEmbed)
+  try {
+    await enterHomePreview(page)
+    await openToolbar(page)
+
+    const richText = page.locator('[data-payload-path="layout.0.items.0.richText"]')
+    await richText.locator('strong').click()
+
+    const editor = page.getByRole('region', { name: 'Rich text', exact: true })
+    await expect(editor.getByText('Block preserved', { exact: true })).toBeVisible()
+    await editor.getByRole('textbox', { name: 'Text segment 1', exact: true }).fill(nextText)
+    await expect(richText.locator('strong')).toHaveText(nextText)
+    await expect(richText.locator('aside')).toHaveText('Preview your content before publishing.')
+    await expect(editor.getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    const apply = page
+      .locator('[data-annotation-popup]')
+      .getByRole('button', { name: 'Apply changes', exact: true })
+    await apply.click()
+    await expect(editor).toHaveCount(0)
+
+    // All descendants of the wrapper edit the same staged document.
+    await richText.getByRole('link', { name: 'explore the editor' }).click()
+    await expect(editor.getByRole('textbox', { name: 'Text segment 1', exact: true })).toHaveText(
+      nextText,
+    )
+    const url = editor.getByRole('textbox', { name: 'Link URL', exact: true })
+    await url.fill('javascript:alert(1)')
+    await expect(apply).toBeDisabled()
+    await expect(richText.locator('a')).toHaveAttribute('href', '/admin')
+    await url.fill(nextURL)
+    await expect(richText.locator('a')).toHaveAttribute('href', nextURL)
+    await apply.click()
+    await expect(editor).toHaveCount(0)
+
+    expect(await applyToolbarAction(page, 'Save')).toMatchObject({
+      action: 'save',
+      patches: [{ path: 'layout.0.items.0.richText', value: { root: { type: 'root' } } }],
+    })
+    const published = await readDocument(page, id)
+    expect(published.layout).toEqual(publishedBefore.layout)
+
+    await enterHomePreview(page)
+    await expect(richText.locator('strong')).toHaveText(nextText)
+    await expect(richText.getByRole('link', { name: 'explore the editor' })).toHaveAttribute(
+      'href',
+      nextURL,
+    )
+    await expect(richText.locator('aside')).toHaveText('Preview your content before publishing.')
+  } finally {
+    await saveLayout(page, id, layout)
+  }
+})
+
+test('edits a block header and a nested Content item in one draft', async ({ page }) => {
+  const id = await getHomeDocumentId(page)
+  const original = await readDocument(page, id, true)
+  const published = await readDocument(page, id)
+  const layout = structuredClone(original.layout)
+  const content = layout[0]
+  if (content.blockType !== 'content') {
+    throw new Error('Expected Content')
+  }
+  content.items[1].richText = blockRichText('AI Meeting Scheduler', 'Original schedule', 'h3')
+  await saveLayout(page, id, layout)
+  try {
+    await enterHomePreview(page)
+    await openToolbar(page)
+
+    const field = (path: string) => page.locator(`[data-payload-path="${path}"]`)
+    for (const index of [0, 1, 2, 3, 4]) {
+      await expect(field(`layout.${index}.header`)).toHaveAttribute(
+        'data-payload-rich-text',
+        /"root"/,
+      )
+    }
+    const header = field('layout.1.header')
+    const item = field('layout.0.items.1.richText')
+    const editor = page.getByRole('region', { name: 'Rich text', exact: true })
+    const apply = page.getByRole('button', { name: 'Apply changes', exact: true })
+    const heading = `Features ${Date.now()}`
+    const paragraph = `Updated schedule ${Date.now()}`
+    const originalHeading = await header.locator('h2').innerText()
+    await header.locator('h2').click()
+    await editor.getByLabel('Text segment 1', { exact: true }).fill('Temporary preview')
+    await expect(header.locator('h2')).toHaveText('Temporary preview')
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    await expect(header.locator('h2')).toHaveText(originalHeading)
+    await header.locator('h2').click()
+    await editor.getByLabel('Text segment 1', { exact: true }).fill(heading)
+    await apply.click()
+    await expect(editor).toHaveCount(0)
+    await expect(header.locator('h2')).toHaveText(heading)
+    await header.locator('p').click()
+    await editor.getByLabel('Text segment 1', { exact: true }).fill('Discard this revision')
+    await expect(header.locator('h2')).toHaveText('Discard this revision')
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(editor).toHaveCount(0)
+    await expect(header.locator('h2')).toHaveText(heading)
+    await item.locator('p').click()
+    const body = editor.getByLabel('Text segment 2', { exact: true })
+    await body.fill(paragraph)
+    await body.evaluate((element) => {
+      const text = element.firstChild!
+      window.getSelection()!.setBaseAndExtent(text, 0, text, 'Updated'.length)
+    })
+    await page.keyboard.press('Control+b')
+    await expect(body).toHaveText('Updated')
+    await expect(item.locator('p strong')).toHaveText('Updated')
+    await editor.getByRole('button', { name: 'Undo' }).click()
+    await expect(body).toHaveText(paragraph)
+    await expect(item.locator('p strong')).toHaveCount(0)
+    await editor.getByRole('button', { name: 'Redo' }).click()
+    await expect(body).toHaveText('Updated')
+    await page.keyboard.press('Control+Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(item.locator('p strong')).toHaveText('Updated')
+    expect((await readDocument(page, id, true)).layout).toEqual(layout)
+
+    expect(await applyToolbarAction(page, 'Save')).toMatchObject({
+      patches: [{ path: 'layout.1.header' }, { path: 'layout.0.items.1.richText' }],
+    })
+    expect((await readDocument(page, id)).layout).toEqual(published.layout)
+    const draft = await readDocument(page, id, true)
+    expect(draft.layout.slice(2)).toEqual(original.layout.slice(2))
+    const before = original.layout[0]
+    const after = draft.layout[0]
+    if (before.blockType !== 'content' || after.blockType !== 'content') {
+      throw new Error('Expected Content')
+    }
+    expect(after.items[0]).toEqual(before.items[0])
+    expect(after.items[1].illustration).toEqual(before.items[1].illustration)
+    await enterHomePreview(page)
+    await expect(header.locator('h2')).toHaveText(heading)
+    await expect(item.locator('p')).toHaveText(paragraph)
+    await expect(item.locator('p strong')).toHaveText('Updated')
+    await expect(item.locator('h3')).toHaveText('AI Meeting Scheduler')
+  } finally {
+    await saveLayout(page, id, original.layout)
+  }
+})
+
 for (const { label, path } of [
   { label: 'an unknown field', path: 'nonexistent.field' },
   { label: 'a non-string field', path: 'hero' },
@@ -128,19 +338,44 @@ for (const { label, path } of [
     const response = await page.request.post(mutationPath, {
       data: {
         id,
-        collection: 'pages',
         action: 'save',
+        collection: 'pages',
         patches: [{ path, value: 'Invalid edit' }],
       },
     })
 
     expect(response.status()).toBe(400)
     expect(await response.json()).toMatchObject({
+      error: expect.stringContaining('does not resolve to an editable field'),
       path,
-      error: expect.stringContaining('must resolve to an existing string field'),
     })
   })
 }
+
+test('reopens the rich text editor with its rejected draft and field error', async ({ page }) => {
+  await enterHomePreview(page)
+  await openToolbar(page)
+  const path = 'layout.0.header'
+  await page.locator(`[data-payload-path="${path}"] h2`).click()
+  const editor = page.getByRole('dialog', { name: 'Edit rich text' })
+  const heading = editor.getByLabel('Text segment 1', { exact: true })
+  await heading.fill('A staged header')
+  await editor.getByRole('button', { name: 'Apply changes' }).click()
+  await expect(editor).toHaveCount(0)
+  await page.route(`**${mutationPath}`, (route) =>
+    route.fulfill({
+      json: { fieldErrors: [{ message: 'Shorten the header.', path }] },
+      status: 400,
+    }),
+  )
+  await page.locator(toolbarSelector).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByRole('alert')).toContainText('Shorten the header.')
+  await expect(heading).toHaveText('A staged header')
+  await heading.fill('Short')
+  await editor.getByRole('button', { name: 'Apply changes' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(page.locator('[data-annotation-marker][data-error="true"]')).toHaveCount(0)
+})
 
 test('reopens the rejected field and publishes the corrected value', async ({ page }) => {
   await enterHomePreview(page)
@@ -202,8 +437,8 @@ test('keeps a failed draft available for retry when the network drops', async ({
 })
 
 test('offline Save and Publish leave both versions unchanged until retry', async ({
-  page,
   context,
+  page,
 }) => {
   const id = await getHomeDocumentId(page)
   const published = await readDocument(page, id)
@@ -241,8 +476,8 @@ test('returns all rejected paths without publishing the valid edit', async ({ pa
   const response = await page.request.post(mutationPath, {
     data: {
       id,
-      collection: 'pages',
       action: 'publish',
+      collection: 'pages',
       patches: [
         { path: 'hero.heading', value: '' },
         { path: 'title', value: '' },
@@ -254,8 +489,8 @@ test('returns all rejected paths without publishing the valid edit', async ({ pa
   const { fieldErrors } = await response.json()
   expect(fieldErrors).toEqual(
     expect.arrayContaining([
-      { path: 'hero.heading', message: expect.any(String) },
-      { path: 'title', message: expect.any(String) },
+      { message: expect.any(String), path: 'hero.heading' },
+      { message: expect.any(String), path: 'title' },
     ]),
   )
   expect((await readDocument(page, id)).hero).toEqual(before.hero)
@@ -278,13 +513,13 @@ test('marks only rejected edits and clears each error independently', async ({ p
     `**${mutationPath}`,
     (route) =>
       route.fulfill({
-        status: 400,
         json: {
           fieldErrors: [
-            { path: 'hero.heading', message: 'Use a shorter heading.' },
-            { path: 'hero.announcement', message: 'Choose a unique announcement.' },
+            { message: 'Use a shorter heading.', path: 'hero.heading' },
+            { message: 'Choose a unique announcement.', path: 'hero.announcement' },
           ],
         },
+        status: 400,
       }),
     { times: 1 },
   )

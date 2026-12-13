@@ -1,9 +1,7 @@
-'use client'
-
 import { CMSLink } from '@/components/CMSLink'
 import { HeroHeader } from 'dev/components/header'
 import { Sparkle } from 'lucide-react'
-import { createEditableAttrs } from 'payload-visual-editor'
+import { createEditableAttrs, type EditableValue } from 'payloadcms-visual-editor'
 import React from 'react'
 
 import type { HeroData } from '../RenderHero'
@@ -30,7 +28,7 @@ export const HighImpactHero: React.FC<HeroData> = ({
 
   const imageURL = getImageURL(media)
 
-  const editable = createEditableAttrs(_sourceMap as Record<string, string> | undefined)
+  const editable = createEditableAttrs(_sourceMap as Record<string, EditableValue> | undefined)
 
   return (
     <>

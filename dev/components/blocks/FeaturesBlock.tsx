@@ -1,5 +1,6 @@
-import type { FeaturesBlock as FeaturesBlockType  } from '@/payload-types'
+import type { FeaturesBlock as FeaturesBlockType } from '@/payload-types'
 
+import { RichText } from '@/components/RichText'
 import { Button } from 'dev/components/ui/button'
 import { Card } from 'dev/components/ui/card'
 import { cn } from 'dev/lib/utils'
@@ -13,6 +14,8 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react'
+
+import type { EditableBlock } from './RenderBlocks.js'
 
 const iconMap = {
   calendarCheck: CalendarCheck,
@@ -135,13 +138,21 @@ const AssistantIllustration = () => {
 }
 
 const renderIllustration = (illustration?: FeaturesBlockType['features'][0]['illustration']) => {
-  if (illustration === 'meeting') {return <MeetingIllustration />}
-  if (illustration === 'codeReview') {return <CodeReviewIllustration />}
+  if (illustration === 'meeting') {
+    return <MeetingIllustration />
+  }
+  if (illustration === 'codeReview') {
+    return <CodeReviewIllustration />
+  }
   return <AssistantIllustration />
 }
 
-export const FeaturesBlock = ({ description, features, heading }: FeaturesBlockType) => {
-  if (!heading || !features?.length) {
+export const FeaturesBlock = ({
+  editable,
+  features,
+  header,
+}: EditableBlock & FeaturesBlockType) => {
+  if (!header || !features?.length) {
     return null
   }
 
@@ -150,10 +161,7 @@ export const FeaturesBlock = ({ description, features, heading }: FeaturesBlockT
       <div className="py-24">
         <div className="mx-auto w-full max-w-5xl px-6">
           <div className="max-w-3xl">
-            <h2 className="text-foreground text-balance text-4xl font-semibold">{heading}</h2>
-            {description ? (
-              <p className="text-muted-foreground mt-4 max-w-2xl text-lg">{description}</p>
-            ) : null}
+            <RichText {...editable('header')} className="[&_p]:max-w-2xl" data={header} />
           </div>
 
           <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

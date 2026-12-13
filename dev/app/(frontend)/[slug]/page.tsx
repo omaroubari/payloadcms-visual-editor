@@ -1,12 +1,11 @@
-import type { Page as PageData } from '@/payload-types'
+import type { ContentSourceMap } from 'payloadcms-visual-editor'
 
 import configPromise from '@payload-config'
 import { RenderBlocks } from 'dev/components/blocks/RenderBlocks.js'
 import { RenderHero } from 'dev/heros/RenderHero'
 import { draftMode } from 'next/headers'
 import { getPayload } from 'payload'
-import { createEditableAttrs } from 'payload-visual-editor'
-import { VisualEditorToolbar } from 'payload-visual-editor/client'
+import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
 
 type Args = {
   params: Promise<{
@@ -44,21 +43,27 @@ export default async function Page({ params: paramsPromise }: Args) {
     )
   }
 
+  const content = (
+    <main className="bg-background min-h-screen">
+      <RenderHero {...page.hero} _sourceMap={page._sourceMap} />
+      <RenderBlocks
+        blocks={page.layout}
+        sourceMap={page._sourceMap as ContentSourceMap | undefined}
+      />
+    </main>
+  )
+
+  if (!draft || !page._sourceMap) {
+    return content
+  }
+
   return (
     <>
-      <main className="bg-background min-h-screen">
-        <RenderHero {...page.hero} _sourceMap={page._sourceMap} />
-        <RenderBlocks blocks={page.layout} />
-      </main>
-      {draft && page._sourceMap ? (
-        <VisualEditorToolbar
-          documentInfo={{
-            id: page.id,
-            collection: 'pages',
-            hasDrafts: true,
-          }}
-        />
-      ) : null}
+      {content}
+      <VisualEditorToolbar
+        documentInfo={{ id: page.id, collection: 'pages', hasDrafts: true }}
+        key={page.id}
+      />
     </>
   )
 }

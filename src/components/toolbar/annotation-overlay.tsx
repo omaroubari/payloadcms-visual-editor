@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 
-import type { Annotation, PendingAnnotation } from '../../types.js'
+import type { Annotation, EditableValue, PendingAnnotation } from '../../types.js'
 import type { AnnotationPopupCSSHandle } from '../annotation-popup-css/index.js'
 
 import { parseComputedStylesString } from '../../utils/element-identification.js'
@@ -15,7 +15,7 @@ export type HoverInfo = {
 }
 
 type AnnotationOverlayProps = {
-  addAnnotation: (comment: string) => void
+  addAnnotation: (value: EditableValue) => void
   cancelAnnotation: () => void
   cancelEditAnnotation: () => void
   deleteAnnotation: (id: string) => void
@@ -34,7 +34,7 @@ type AnnotationOverlayProps = {
   pendingExiting: boolean
   popupRef: RefObject<AnnotationPopupCSSHandle | null>
   scrollY: number
-  updateAnnotation: (comment: string) => void
+  updateAnnotation: (value: EditableValue) => void
 }
 
 export function AnnotationOverlay({
@@ -59,6 +59,11 @@ export function AnnotationOverlay({
   scrollY,
   updateAnnotation,
 }: AnnotationOverlayProps) {
+  const anchor = pendingAnnotation && {
+    x: pendingAnnotation.x,
+    y: pendingAnnotation.isFixed ? pendingAnnotation.y : pendingAnnotation.y - scrollY,
+  }
+
   return (
     <div
       className={styles.overlay}
@@ -144,7 +149,7 @@ export function AnnotationOverlay({
       )}
 
       {/* Pending annotation marker + popup */}
-      {pendingAnnotation?.state === 'pending' && (
+      {anchor && pendingAnnotation?.state === 'pending' && (
         <>
           {(() => {
             const target = pendingAnnotation.targetElement
@@ -172,49 +177,28 @@ export function AnnotationOverlay({
             )
           })()}
 
-          {(() => {
-            // Use stored coordinates - they match what will be saved
-            const markerX = pendingAnnotation.x
-            const markerY = pendingAnnotation.isFixed
-              ? pendingAnnotation.y
-              : pendingAnnotation.y - scrollY
+          <PendingMarker isExiting={pendingExiting} x={anchor.x} y={anchor.y} />
 
-            return (
-              <>
-                <PendingMarker isExiting={pendingExiting} x={markerX} y={markerY} />
-
-                <AnnotationPopupCSS
-                  accentColor="var(--agentation-color-accent)"
-                  computedStyles={pendingAnnotation.computedStylesObj}
-                  element={pendingAnnotation.element}
-                  isExiting={pendingExiting}
-                  lightMode={!isDarkMode}
-                  onCancel={cancelAnnotation}
-                  onSubmit={addAnnotation}
-                  placeholder={isEditCmsMode ? 'Enter replacement content' : 'What should change?'}
-                  ref={popupRef}
-                  selectedText={pendingAnnotation.selectedText}
-                  style={{
-                    // Popup is 280px wide, centered with translateX(-50%), so 140px each side
-                    // Clamp so popup stays 20px from viewport edges
-                    left: Math.max(
-                      160,
-                      Math.min(window.innerWidth - 160, (markerX / 100) * window.innerWidth),
-                    ),
-                    // Position popup above or below marker to keep marker visible
-                    ...(markerY > window.innerHeight - 290
-                      ? { bottom: window.innerHeight - markerY + 20 }
-                      : { top: markerY + 20 }),
-                  }}
-                />
-              </>
-            )
-          })()}
+          <AnnotationPopupCSS
+            accentColor="var(--agentation-color-accent)"
+            anchor={anchor}
+            computedStyles={pendingAnnotation.computedStylesObj}
+            element={pendingAnnotation.element}
+            fieldPath={pendingAnnotation.payloadCMS?.path}
+            initialValue={pendingAnnotation.payloadCMS?.value}
+            isExiting={pendingExiting}
+            lightMode={!isDarkMode}
+            onCancel={cancelAnnotation}
+            onSubmit={addAnnotation}
+            placeholder={isEditCmsMode ? 'Enter replacement content' : 'What should change?'}
+            ref={popupRef}
+            selectedText={pendingAnnotation.selectedText}
+          />
         </>
       )}
 
       {/* Edit annotation popup */}
-      {pendingAnnotation?.state === 'edit' && (
+      {anchor && pendingAnnotation?.state === 'edit' && (
         <>
           {/* Show element/area outline while editing */}
           {pendingAnnotation.elementBoundingBoxes?.length
@@ -285,10 +269,12 @@ export function AnnotationOverlay({
                 ? 'var(--agentation-color-green)'
                 : 'var(--agentation-color-accent)'
             }
+            anchor={anchor}
             computedStyles={parseComputedStylesString(pendingAnnotation.computedStyles)}
             element={pendingAnnotation.element}
             error={editError}
-            initialValue={pendingAnnotation.comment}
+            fieldPath={pendingAnnotation.payloadCMS?.path}
+            initialValue={pendingAnnotation.payloadCMS?.value ?? pendingAnnotation.comment}
             key={pendingAnnotation.id}
             isExiting={editExiting}
             lightMode={!isDarkMode}
@@ -298,30 +284,6 @@ export function AnnotationOverlay({
             placeholder={isEditCmsMode ? 'Edit replacement content' : 'Edit your feedback...'}
             ref={editPopupRef}
             selectedText={pendingAnnotation.selectedText}
-            style={(() => {
-              const markerY = Math.max(
-                0,
-                Math.min(
-                  window.innerHeight,
-                  pendingAnnotation.isFixed ? pendingAnnotation.y : pendingAnnotation.y - scrollY,
-                ),
-              )
-              return {
-                // Popup is 280px wide, centered with translateX(-50%), so 140px each side
-                // Clamp so popup stays 20px from viewport edges
-                left: Math.max(
-                  160,
-                  Math.min(
-                    window.innerWidth - 160,
-                    (pendingAnnotation.x / 100) * window.innerWidth,
-                  ),
-                ),
-                // Position popup above or below marker to keep marker visible
-                ...(markerY > window.innerHeight - 290
-                  ? { bottom: window.innerHeight - markerY + 20 }
-                  : { top: markerY + 20 }),
-              }
-            })()}
             submitLabel="Save"
           />
         </>

@@ -4,7 +4,7 @@ export function verifyManifest(pkg, files) {
   assert.equal(pkg.name, 'payloadcms-visual-editor')
   assert.equal(pkg.main, pkg.exports['.'].import)
   assert.equal(pkg.types, pkg.exports['.'].types)
-  for (const path of ['.', './client', './rsc']) {
+  for (const path of ['.', './client']) {
     const entry = pkg.exports[path]
     assert.equal(Object.keys(entry)[0], 'types')
     for (const key of ['types', 'import', 'default']) {
