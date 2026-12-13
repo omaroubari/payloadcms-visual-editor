@@ -19,6 +19,7 @@ type AnnotationOverlayProps = {
   cancelAnnotation: () => void
   cancelEditAnnotation: () => void
   deleteAnnotation: (id: string) => void
+  editError?: string
   editExiting: boolean
   editingTargetElement: HTMLElement | null
   editPopupRef: RefObject<AnnotationPopupCSSHandle | null>
@@ -41,6 +42,7 @@ export function AnnotationOverlay({
   cancelAnnotation,
   cancelEditAnnotation,
   deleteAnnotation,
+  editError,
   editExiting,
   editingTargetElement,
   editPopupRef,
@@ -285,7 +287,9 @@ export function AnnotationOverlay({
             }
             computedStyles={parseComputedStylesString(pendingAnnotation.computedStyles)}
             element={pendingAnnotation.element}
+            error={editError}
             initialValue={pendingAnnotation.comment}
+            key={pendingAnnotation.id}
             isExiting={editExiting}
             lightMode={!isDarkMode}
             onCancel={cancelEditAnnotation}
@@ -295,9 +299,13 @@ export function AnnotationOverlay({
             ref={editPopupRef}
             selectedText={pendingAnnotation.selectedText}
             style={(() => {
-              const markerY = pendingAnnotation.isFixed
-                ? pendingAnnotation.y
-                : pendingAnnotation.y - scrollY
+              const markerY = Math.max(
+                0,
+                Math.min(
+                  window.innerHeight,
+                  pendingAnnotation.isFixed ? pendingAnnotation.y : pendingAnnotation.y - scrollY,
+                ),
+              )
               return {
                 // Popup is 280px wide, centered with translateX(-50%), so 140px each side
                 // Clamp so popup stays 20px from viewport edges

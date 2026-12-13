@@ -130,6 +130,7 @@
   --toolbar-control-size: 34px;
   --toolbar-padding: calc((var(--toolbar-height) - var(--toolbar-control-size)) / 2);
   --toolbar-resize-duration: 240ms;
+  --toolbar-resize: var(--toolbar-resize-duration) cubic-bezier(0.19, 1, 0.22, 1);
   --content-edit-accent: #ffbc53;
   --content-edit-accent-ink: #39250c;
   position: fixed;
@@ -145,7 +146,7 @@
     Roboto,
     sans-serif;
   pointer-events: none;
-  transition: right var(--toolbar-resize-duration) cubic-bezier(0.19, 1, 0.22, 1);
+  transition: right var(--toolbar-resize);
 
   &.dragging {
     transition: none;
@@ -172,7 +173,7 @@
   pointer-events: auto;
 
   transition:
-    width var(--toolbar-resize-duration) cubic-bezier(0.19, 1, 0.22, 1),
+    width var(--toolbar-resize),
     transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
 
   &.entrance {
@@ -339,7 +340,7 @@
     transform 0.1s ease,
     opacity 0.2s ease;
 
-  &:hover:not(:disabled):not([data-active='true']):not([data-content-edit]):not(
+  &:hover:not(.actionButton):not(:disabled):not([data-active='true']):not([data-content-edit]):not(
       [data-failed='true']
     ):not([data-auto-sync='true']):not([data-error='true']):not([data-no-hover='true']) {
     background: rgba(255, 255, 255, 0.12);
@@ -360,7 +361,8 @@
     background-color: color-mix(in srgb, var(--agentation-color-blue) 25%, transparent);
   }
 
-  &[data-content-edit] {
+  &[data-content-edit],
+  &.actionButton[aria-busy='true'] {
     color: var(--content-edit-accent);
     background-color: #513a20;
   }
@@ -379,7 +381,10 @@
   &.statusShowing {
     cursor: default;
     pointer-events: none;
-    background: transparent !important;
+
+    &:not(.actionButton) {
+      background: transparent;
+    }
   }
 
   &[data-auto-sync='true'] {
@@ -404,9 +409,29 @@
   letter-spacing: -0.02em;
 }
 
+// Keep both actions visually stable while duplicate submissions are blocked.
+.controlsContent[data-sending='true'] .actionButton:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+
 .actionButtonText {
   font-size: 0.8rem;
   line-height: 1;
+}
+
+// Reveal the suffix at its natural text size as the pill expands left.
+.failureSuffix {
+  display: inline-block;
+  vertical-align: bottom;
+  white-space: pre;
+  overflow: hidden;
+  width: 0;
+  transition: width var(--toolbar-resize);
+
+  [data-error='true'] & {
+    width: var(--failure-width);
+  }
 }
 
 .saveActionButton {
@@ -822,7 +847,7 @@
   .controlButton {
     color: rgba(0, 0, 0, 0.5);
 
-    &:hover:not(:disabled):not([data-active='true']):not([data-content-edit]):not(
+    &:hover:not(.actionButton):not(:disabled):not([data-active='true']):not([data-content-edit]):not(
         [data-failed='true']
       ):not([data-auto-sync='true']):not([data-error='true']):not([data-no-hover='true']) {
       background: rgba(0, 0, 0, 0.06);
@@ -834,7 +859,8 @@
       background: color-mix(in srgb, var(--agentation-color-blue) 15%, transparent);
     }
 
-    &[data-content-edit] {
+    &[data-content-edit],
+    &.actionButton[aria-busy='true'] {
       color: #8a4b00;
       background-color: #ffedc4;
     }

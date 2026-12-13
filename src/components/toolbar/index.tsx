@@ -20,7 +20,7 @@ import {
 import { identifyPayloadField } from '../../utils/payload-field-identification.js'
 import { originalRequestAnimationFrame, originalSetTimeout } from '../../utils/freeze-animations.js'
 import { generateOutput, OUTPUT_TO_REACT_MODE } from '../../utils/generate-output.js'
-import { generatePatches } from '../../utils/payloodcms-patches.js'
+import { type FieldError, generatePatches } from '../../utils/payloodcms-patches.js'
 import { loadToolbarHidden, saveToolbarHidden } from '../../utils/storage.js'
 import {
   deleteAnnotation as deleteAnnotationFromServer,
@@ -181,6 +181,10 @@ export function VisualEditorToolbar({
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null)
   const [hoverPosition, setHoverPosition] = useState({ x: 0, y: 0 })
   const [pendingAnnotation, setPendingAnnotation] = useState<null | PendingAnnotation>(null)
+  // Editing a value replaces its payloadCMS object. A response for an older
+  // value must never mark the new value as invalid.
+  const [fieldErrors, setFieldErrors] = useState(new Map<Annotation['payloadCMS'], string>())
+  const [requestError, setRequestError] = useState<{ id: string; message: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const [sendState, setSendState] = useReducer(
     (state: SendState, action: Partial<SendState>) => ({ ...state, ...action }),
@@ -189,6 +193,13 @@ export function VisualEditorToolbar({
       state: 'idle',
     },
   )
+
+  useEffect(() => {
+    if (sendState.state === 'failed' && sendState.action) {
+      const timer = originalSetTimeout(() => setSendState({ action: null, state: 'idle' }), 2500)
+      return () => clearTimeout(timer)
+    }
+  }, [sendState])
 
   const [isClearing, setIsClearing] = useState(false)
   const [hoveredMarkerId, setHoveredMarkerId] = useState<null | string>(null)
@@ -226,6 +237,7 @@ export function VisualEditorToolbar({
   const {
     controlsRef,
     controlsWidth,
+    failureWidth,
     handleToolbarMouseDown,
     isDraggingToolbar,
     justFinishedToolbarDragRef,
@@ -570,6 +582,12 @@ export function VisualEditorToolbar({
     setHoveredTargetElement(null)
     setEditingTargetElement(findAnnotationTarget(annotation))
   }, [])
+
+  // Don't replace a popup opened while the request was in flight.
+  const currentEditor = useRef({ annotations, pendingAnnotation })
+  useEffect(() => {
+    currentEditor.current = { annotations, pendingAnnotation }
+  }, [annotations, pendingAnnotation])
 
   // Handle click
   useEffect(() => {
@@ -967,6 +985,7 @@ export function VisualEditorToolbar({
           : {}),
       }
 
+      setRequestError((error) => (error?.id === pendingAnnotation.id ? null : error))
       setAnnotations((prev) =>
         prev.map((a) => (a.id === pendingAnnotation.id ? updatedAnnotation : a)),
       )
@@ -1039,6 +1058,7 @@ export function VisualEditorToolbar({
     const clearedIds = new Set(annotations.map(({ id }) => id))
     const totalAnimationTime = count * 30 + 200
     originalSetTimeout(() => {
+      setRequestError((error) => (error && clearedIds.has(error.id) ? null : error))
       setAnnotations((previous) => previous.filter(({ id }) => !clearedIds.has(id)))
       setAnimatedMarkers((previous) => new Set([...previous].filter((id) => !clearedIds.has(id))))
       setIsClearing(false)
@@ -1129,6 +1149,8 @@ export function VisualEditorToolbar({
       // Brief delay for the fade effect
       await new Promise((resolve) => originalSetTimeout(resolve, 150))
 
+      let failures: FieldError[] = []
+      let reason = 'Check your connection and try again.'
       try {
         const response = await fetch(`/api/payload-visual-editor`, {
           body: JSON.stringify({
@@ -1144,10 +1166,21 @@ export function VisualEditorToolbar({
           method: 'POST',
         })
         if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as { error?: string } | null
-          throw new Error(payload?.error ?? 'Unable to send visual editor patches')
+          const payload = await response.json().catch(() => null)
+          reason =
+            typeof payload?.error === 'string' && payload.error.trim()
+              ? payload.error
+              : 'Please try again.'
+          if (Array.isArray(payload?.fieldErrors)) {
+            failures = payload.fieldErrors
+          } else if (payload?.path) {
+            failures = [{ path: payload.path, message: reason }]
+          }
+          throw new Error(reason)
         }
 
+        setRequestError(null)
+        setFieldErrors(new Map())
         // Show result
         setSendState({ state: 'sent' })
         // Reset state and refresh page with updates
@@ -1165,13 +1198,50 @@ export function VisualEditorToolbar({
         }
       } catch (error) {
         console.warn('Failed to send visual editor patches:', error)
-        setSendState({ state: 'failed' })
-        originalSetTimeout(() => {
-          setSendState({ action: null, state: 'idle' })
-        }, 2500)
+        setSendState({ action, state: 'failed' })
+        const current = currentEditor.current
+        const submitted = contentEdits.filter((item) => current.annotations.includes(item))
+        const verb = requestAction === 'publish' ? 'publish' : 'save'
+        const errors = new Map<Annotation['payloadCMS'], string>()
+        for (const { payloadCMS } of submitted) {
+          if (!payloadCMS) continue
+          const messages = failures
+            .filter(({ path }) => path === payloadCMS.path)
+            .map(({ message }) => message)
+          if (messages.length) {
+            errors.set(payloadCMS, `Could not ${verb} ${payloadCMS.path}. ${messages.join(' ')}`)
+          }
+        }
+
+        let annotation = submitted.find((item) => errors.has(item.payloadCMS))
+        if (failures.length) {
+          setFieldErrors(errors)
+          setRequestError(null)
+        } else {
+          annotation =
+            submitted.find((item) => item.id === current.pendingAnnotation?.id) ?? submitted.at(-1)
+          if (annotation?.payloadCMS) {
+            const target = patches.length === 1 ? annotation.payloadCMS.path : 'changes'
+            setRequestError({
+              id: annotation.id,
+              message: `Could not ${verb} ${target}. ${reason}`,
+            })
+          }
+        }
+        if (annotation && !current.pendingAnnotation) {
+          startEditAnnotation(annotation)
+        }
       }
     },
-    [onSubmit, contentEdits, setContentEdits, documentInfo.id, documentInfo.collection, hasDrafts],
+    [
+      onSubmit,
+      startEditAnnotation,
+      contentEdits,
+      setContentEdits,
+      documentInfo.id,
+      documentInfo.collection,
+      hasDrafts,
+    ],
   )
 
   const hasAnnotations = annotations.length > 0
@@ -1280,6 +1350,13 @@ export function VisualEditorToolbar({
     return null
   }
 
+  const editError =
+    requestError && requestError.id === pendingAnnotation?.id
+      ? requestError.message
+      : fieldErrors.get(pendingAnnotation?.payloadCMS)
+  const saveFailed = sendState.action === 'save' && sendState.state === 'failed'
+  const publishFailed = sendState.action === 'publish' && sendState.state === 'failed'
+  const actionWidth = isEditCmsMode && (saveFailed || publishFailed) ? failureWidth : 0
   const webhookButtonState = sendState.state
 
   // Filter annotations for rendering (exclude exiting ones from normal flow)
@@ -1349,9 +1426,10 @@ export function VisualEditorToolbar({
         ref={toolbarRef}
         style={
           {
+            '--failure-width': `${failureWidth}px`,
             '--toolbar-width':
               isActive && controlsWidth
-                ? `calc(${controlsWidth}px + 2 * var(--toolbar-padding))`
+                ? `calc(${controlsWidth + actionWidth}px + 2 * var(--toolbar-padding))`
                 : 'var(--toolbar-height)',
             ...(toolbarPosition
               ? {
@@ -1415,6 +1493,7 @@ export function VisualEditorToolbar({
               ${
                 toolbarPosition && toolbarPosition.y < 100 ? styles.tooltipBelow : ''
               } ${tooltipsHidden || showSettings ? styles.tooltipsHidden : ''} ${tooltipSessionActive ? styles.tooltipsInSession : ''}`}
+              data-sending={sendState.state === 'sending'}
               data-toolbar-controls
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -1517,8 +1596,8 @@ export function VisualEditorToolbar({
                   <button
                     aria-label="Save"
                     className={`${styles.controlButton} ${styles.actionButton} ${styles.saveActionButton} ${sendState.action === 'save' && ['failed', 'sent'].includes(sendState.state) ? styles.statusShowing : ''}`}
-                    data-active={sendState.action === 'save' && sendState.state === 'sending'}
-                    data-error={sendState.action === 'save' && sendState.state === 'failed'}
+                    aria-busy={sendState.action === 'save' && sendState.state === 'sending'}
+                    data-error={saveFailed}
                     data-no-hover={
                       sendState.action === 'save' &&
                       (sendState.state === 'sent' || sendState.state === 'failed')
@@ -1531,7 +1610,10 @@ export function VisualEditorToolbar({
                     }}
                     type="button"
                   >
-                    <span className={styles.actionButtonText}>Save</span>
+                    <span className={styles.actionButtonText}>
+                      Save
+                      <FailureSuffix />
+                    </span>
                   </button>
                   <span className={styles.buttonTooltip}>Save</span>
                 </div>
@@ -1542,8 +1624,8 @@ export function VisualEditorToolbar({
                   <button
                     aria-label={hasDrafts ? 'Publish' : 'Save'}
                     className={`${styles.controlButton} ${styles.actionButton} ${hasDrafts ? styles.publishActionButton : styles.saveActionButton} ${sendState.action === 'publish' && (sendState.state === 'sent' || sendState.state === 'failed') ? styles.statusShowing : ''}`}
-                    data-active={sendState.action === 'publish' && sendState.state === 'sending'}
-                    data-error={sendState.action === 'publish' && sendState.state === 'failed'}
+                    aria-busy={sendState.action === 'publish' && sendState.state === 'sending'}
+                    data-error={publishFailed}
                     data-no-hover={
                       sendState.action === 'publish' &&
                       (sendState.state === 'sent' || sendState.state === 'failed')
@@ -1558,8 +1640,9 @@ export function VisualEditorToolbar({
                   >
                     <span className={styles.actionButtonText}>
                       {hasDrafts ? 'Publish' : 'Save'}
+                      <FailureSuffix />
                     </span>
-                    {hasAnnotations && sendState.state === 'idle' && (
+                    {hasAnnotations && sendState.state !== 'sent' && (
                       <span className={styles.buttonBadge}>{annotations.length}</span>
                     )}
                   </button>
@@ -1656,6 +1739,7 @@ export function VisualEditorToolbar({
               .map(({ annotation, globalIndex }, layerIndex, layer) => (
                 <AnnotationMarker
                   annotation={annotation}
+                  error={isEditCmsMode ? fieldErrors.get(annotation.payloadCMS) : undefined}
                   globalIndex={globalIndex}
                   isAnimated={animatedMarkers.has(annotation.id)}
                   isClearing={isClearing}
@@ -1694,6 +1778,7 @@ export function VisualEditorToolbar({
           cancelAnnotation={cancelAnnotation}
           cancelEditAnnotation={cancelEditAnnotation}
           deleteAnnotation={deleteAnnotation}
+          editError={isEditCmsMode ? editError : undefined}
           editExiting={editExiting}
           editingTargetElement={editingTargetElement}
           editPopupRef={editPopupRef}
@@ -1713,6 +1798,14 @@ export function VisualEditorToolbar({
       )}
     </div>,
     document.body,
+  )
+}
+
+function FailureSuffix() {
+  return (
+    <span aria-hidden="true" className={styles.failureSuffix} data-failure-suffix>
+      {' failed'}
+    </span>
   )
 }
 

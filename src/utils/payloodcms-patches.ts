@@ -2,6 +2,14 @@ import type { Annotation, PayloadCMSPatch } from '../types.js'
 
 type JsonLike = { [key: string]: JsonLike } | JsonLike[] | null | string
 
+export type FieldError = { message: string; path: string }
+
+export class PatchFieldError extends Error {
+  constructor(public readonly errors: FieldError[]) {
+    super(errors[0].message)
+  }
+}
+
 function cloneValue<T>(value: T): T {
   if (typeof structuredClone === 'function') {
     return structuredClone(value)
@@ -14,7 +22,7 @@ function getPathSegments(path: string): string[] {
   return path.split('.').filter(Boolean)
 }
 
-function validatePatch(patch: Record<string, unknown>): PayloadCMSPatch {
+function validatePatch(patch: Record<string, unknown>) {
   const { path, value, op } = patch
 
   if (op !== undefined) {
@@ -23,10 +31,6 @@ function validatePatch(patch: Record<string, unknown>): PayloadCMSPatch {
 
   if (typeof path !== 'string' || !path.trim()) {
     throw new Error('PayloadCMSPatch path is required')
-  }
-
-  if (typeof value !== 'string') {
-    throw new Error(`PayloadCMSPatch value for "${path}" must be a string`)
   }
 
   return { path, value }
@@ -114,19 +118,23 @@ export function applyPatchesToDocument<T extends Record<string, unknown>>(
   patches: PayloadCMSPatch[],
 ): T {
   const nextDocument = cloneValue(document)
-  const validPatches = patches.map((patch) => validatePatch(patch))
-
-  for (const patch of validPatches) {
-    const currentValue = getValueAtPath(nextDocument as JsonLike, patch.path)
-
-    if (typeof currentValue !== 'string') {
-      throw new Error(
-        `PayloadCMSPatch path "${patch.path}" must resolve to an existing string field`,
-      )
+  const errors: FieldError[] = []
+  for (const patch of patches) {
+    const { path, value } = validatePatch(patch)
+    if (typeof value !== 'string') {
+      errors.push({ path, message: `PayloadCMSPatch value for "${path}" must be a string` })
+    } else if (typeof getValueAtPath(nextDocument as JsonLike, path) !== 'string') {
+      errors.push({
+        path,
+        message: `PayloadCMSPatch path "${path}" must resolve to an existing string field`,
+      })
+    } else {
+      setValueAtPath(nextDocument as JsonLike, path, value)
     }
+  }
 
-    // mutates nextDocument with patch
-    setValueAtPath(nextDocument as JsonLike, patch.path, patch.value)
+  if (errors.length) {
+    throw new PatchFieldError(errors)
   }
 
   return nextDocument
@@ -136,13 +144,10 @@ export function buildPatchedUpdateData<T extends Record<string, unknown>>(
   document: T,
   patches: PayloadCMSPatch[],
 ): Record<string, unknown> {
-  const validPatches = patches.map((patch) => validatePatch(patch))
-  const patchedDocument = applyPatchesToDocument(document, validPatches)
+  const patchedDocument = applyPatchesToDocument(document, patches)
   const updateData: Record<string, unknown> = {}
   // extract root-level fields that were modified
-  const rootPaths = new Set(
-    validPatches.map((patch) => getPathSegments(patch.path)[0]).filter(Boolean),
-  )
+  const rootPaths = new Set(patches.map((patch) => getPathSegments(patch.path)[0]).filter(Boolean))
   // create minimal update payload
   for (const rootPath of rootPaths) {
     setNestedValue(updateData, rootPath, patchedDocument[rootPath])

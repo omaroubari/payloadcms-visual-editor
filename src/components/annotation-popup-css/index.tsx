@@ -1,6 +1,14 @@
 'use client'
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 
 import { originalSetTimeout } from '../../utils/freeze-animations.js'
 import { IconTrash } from '../icons/icons.js'
@@ -38,6 +46,7 @@ export interface AnnotationPopupCSSProps {
   computedStyles?: Record<string, string>
   /** Element name to display in header */
   element: string
+  error?: string
   /** Initial value for textarea (for edit mode) */
   initialValue?: string
   /** External exit state (parent controls exit animation) */
@@ -75,6 +84,7 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
   accentColor = '#3c82f7',
   computedStyles,
   element,
+  error,
   initialValue = '',
   isExiting = false,
   lightMode = false,
@@ -88,6 +98,7 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
   submitLabel = 'Add',
   timestamp,
 }: { ref?: React.RefObject<AnnotationPopupCSSHandle | null> } & AnnotationPopupCSSProps) {
+  const errorId = useId()
   const [text, setText] = useState(initialValue)
   const [isShaking, setIsShaking] = useState(false)
   const [animState, setAnimState] = useState<'enter' | 'entered' | 'exit' | 'initial'>('initial')
@@ -273,6 +284,7 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
       )}
 
       <textarea
+        aria-describedby={error ? errorId : undefined}
         className={styles.textarea}
         onBlur={() => setIsFocused(false)}
         onChange={(e) => setText(e.target.value)}
@@ -284,6 +296,12 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
         style={{ borderColor: isFocused ? accentColor : undefined }}
         value={text}
       />
+
+      {error && (
+        <div className={styles.error} id={errorId} role="alert">
+          {error}
+        </div>
+      )}
 
       <div className={styles.actions}>
         {onDelete && (
