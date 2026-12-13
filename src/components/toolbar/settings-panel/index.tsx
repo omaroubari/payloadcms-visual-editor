@@ -1,5 +1,6 @@
 import type { ToolbarSettings } from '../toolbar-settings.js'
 
+import packageInfo from '../../../../package.json' with { type: 'json' }
 import { OUTPUT_DETAIL_OPTIONS } from '../../../utils/generate-output.js'
 import { HelpTooltip } from '../../help-tooltip/index.js'
 import { IconChevronLeft, IconMoon, IconSun } from '../../icons/index.js'
@@ -84,7 +85,7 @@ export function SettingsPanel({
               </svg>
               Visual Editor
             </a>
-            <p className={styles.settingsVersion}>v0.0.1</p>
+            <p className={styles.settingsVersion}>v{packageInfo.version}</p>
             <button
               className={styles.themeToggle}
               onClick={onToggleTheme}
