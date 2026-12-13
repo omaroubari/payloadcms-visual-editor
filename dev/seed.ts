@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { blockRichText } from './helpers/blockRichText.js'
 import { devUser } from './helpers/credentials.js'
 
 export const seed = async (payload: Payload) => {
@@ -58,29 +59,32 @@ export const seed = async (payload: Payload) => {
       layout: [
         {
           blockType: 'content',
-          description:
-            'Efficient content creation is our mission. With Mist, you can edit text, generate code snippets, format documents, create visualizations from data, and keep your workflow moving.',
           eyebrow: 'Smart Editor',
-          heading: 'Ask Mist to Edit Anything',
+          header: blockRichText(
+            'Ask Mist to Edit Anything',
+            'Efficient content creation is our mission. With Mist, you can edit text, generate code snippets, format documents, create visualizations from data, and keep your workflow moving.',
+          ),
           items: [
             {
-              description:
-                "We'll put together your schedule automatically so you can work on the highest priority items first.",
               illustration: 'code',
-              title: 'Marketing Campaigns',
+              richText: blockRichText(
+                'Marketing Campaigns',
+                "We'll put together your schedule automatically so you can work on the highest priority items first.",
+                'h3',
+              ),
             },
             {
-              description:
-                "Ask the chat to create or update your events, summarize last week's calls, or prepare today's agenda.",
               illustration: 'schedule',
-              title: 'AI Meeting Scheduler',
+              richText: blockRichText(
+                'AI Meeting Scheduler',
+                "Ask the chat to create or update your events, summarize last week's calls, or prepare today's agenda.",
+                'h3',
+              ),
             },
           ],
         },
         {
           blockType: 'features',
-          description:
-            'Mix AI-powered building blocks to move from idea to shipped interface faster.',
           features: [
             {
               description:
@@ -104,10 +108,14 @@ export const seed = async (payload: Payload) => {
               title: 'Contextual AI Assistant',
             },
           ],
-          heading: 'Empowering developers with AI-driven solutions',
+          header: blockRichText(
+            'Empowering developers with AI-driven solutions',
+            'Mix AI-powered building blocks to move from idea to shipped interface faster.',
+          ),
         },
         {
           blockType: 'testimonials',
+          header: blockRichText('What our customers say', null),
           items: [
             {
               name: 'Meschac Irung',
@@ -137,9 +145,10 @@ export const seed = async (payload: Payload) => {
         },
         {
           blockType: 'faqs',
-          description:
+          header: blockRichText(
+            'Frequently Asked Questions',
             'Discover quick and comprehensive answers to common questions about our platform, services, and features.',
-          heading: 'Frequently Asked Questions',
+          ),
           items: [
             {
               answer:
@@ -167,9 +176,10 @@ export const seed = async (payload: Payload) => {
         },
         {
           blockType: 'cta',
-          description:
+          header: blockRichText(
+            'Build 10x Faster with Mist',
             'Mix and match sections in Payload to shape a polished landing page quickly.',
-          heading: 'Build 10x Faster with Mist',
+          ),
           links: [
             {
               link: {
@@ -216,8 +226,8 @@ export const seed = async (payload: Payload) => {
     await payload.create({
       collection: 'posts',
       data: {
-        excerpt: 'This post is saved directly because it does not use drafts.',
         slug: 'non-draft-post',
+        excerpt: 'This post is saved directly because it does not use drafts.',
         title: 'Non Draft Post',
       } as never,
     })

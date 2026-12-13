@@ -5,12 +5,8 @@ export const Testimonials: Block = {
   interfaceName: 'TestimonialsBlock',
   fields: [
     {
-      name: 'heading',
-      type: 'text',
-    },
-    {
-      name: 'description',
-      type: 'textarea',
+      name: 'header',
+      type: 'richText',
     },
     {
       name: 'items',

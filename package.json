@@ -14,11 +14,6 @@
       "types": "./dist/exports/client.d.ts",
       "import": "./dist/exports/client.js",
       "default": "./dist/exports/client.js"
-    },
-    "./rsc": {
-      "types": "./dist/exports/rsc.d.ts",
-      "import": "./dist/exports/rsc.js",
-      "default": "./dist/exports/rsc.js"
     }
   },
   "main": "./dist/index.js",
@@ -47,6 +42,9 @@
     "test:unit": "vitest run src",
     "check:package": "node scripts/package.mjs",
     "test:release": "node --test scripts/*.test.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.8.0"
   },
   "devDependencies": {
     "@ai-hero/sandcastle": "^0.5.8",
@@ -78,7 +76,6 @@
     "eslint-config-next": "16.2.3",
     "graphql": "^16.8.1",
     "jsdom": "26.1.0",
-    "lucide-react": "^1.8.0",
     "mongodb-memory-server": "10.1.4",
     "next": "16.2.3",
     "open": "^10.1.0",
@@ -101,9 +98,13 @@
     "vitest": "4.0.18"
   },
   "peerDependencies": {
+    "@payloadcms/richtext-lexical": "^3.82.1",
     "payload": "^3.82.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@payloadcms/richtext-lexical": { "optional": true }
   },
   "engines": {
     "node": ">=24.17.0"

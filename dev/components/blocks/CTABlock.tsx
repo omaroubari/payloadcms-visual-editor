@@ -1,11 +1,12 @@
 import type { CallToActionSectionBlock } from '@/payload-types.js'
 
 import { CMSLink } from '@/components/CMSLink'
+import { RichText } from '@/components/RichText'
 
+import type { EditableBlock } from './RenderBlocks.js'
 
-
-export const CTABlock = ({ description, heading, links }: CallToActionSectionBlock) => {
-  if (!heading && !description && !links?.length) {
+export const CTABlock = ({ editable, header, links }: CallToActionSectionBlock & EditableBlock) => {
+  if (!header && !links?.length) {
     return null
   }
 
@@ -14,16 +15,11 @@ export const CTABlock = ({ description, heading, links }: CallToActionSectionBlo
       <div className="py-12">
         <div className="mx-auto max-w-5xl px-6">
           <div className="space-y-6 text-center">
-            {heading ? (
-              <h2 className="text-foreground text-balance text-3xl font-semibold lg:text-4xl">
-                {heading}
-              </h2>
-            ) : null}
-
-            {description ? (
-              <p className="text-muted-foreground mx-auto max-w-2xl text-lg">{description}</p>
-            ) : null}
-
+            <RichText
+              {...editable('header')}
+              className="[&_p]:mx-auto [&_p]:max-w-2xl [&_h2]:text-3xl lg:[&_h2]:text-4xl"
+              data={header}
+            />
             {links?.length ? (
               <div className="flex flex-wrap justify-center gap-3">
                 {links.map(({ link }, index) => (

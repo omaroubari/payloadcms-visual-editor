@@ -7,13 +7,9 @@ export const CallToAction: Block = {
   interfaceName: 'CallToActionSectionBlock',
   fields: [
     {
-      name: 'heading',
-      type: 'text',
+      name: 'header',
+      type: 'richText',
       required: true,
-    },
-    {
-      name: 'description',
-      type: 'textarea',
     },
     linkGroup({
       appearances: ['default', 'outline'],

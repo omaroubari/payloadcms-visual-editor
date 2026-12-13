@@ -7,16 +7,16 @@ This is a **Payload CMS plugin** that adds inline visual editing to front-end pa
 ## Key Terms
 
 ### Source Map
-A flat `Record<string, string>` mapping dot-notation Payload field paths to their current string values. Built by `buildSourceMap()` from Payload field definitions + document data. Only includes `text` and `textarea` field types. Drives `createEditableAttrs()`.
+A flat `ContentSourceMap` mapping dot-notation Payload field paths to strings for `text` and `textarea`, or Lexical documents for `richText`. Built by `buildSourceMap()` from Payload field definitions and document data.
 
 ### Editable Attributes
-HTML attributes produced by `createEditableAttrs(sourceMap)`. Returns a function that maps a field path to `{ 'data-payload-path': path }` when the path exists in the source map, or `{}` otherwise. Spread onto elements: `<h1 {...editable('title')}>`.
+HTML attributes produced by `createEditableAttrs(sourceMap)`. Mapped fields receive `data-payload-path`. Rich text wrappers also receive `data-payload-rich-text` with the serialized Lexical document. Unmapped paths receive no attributes.
 
 ### Payload Field Identification
 `identifyPayloadField(element)` — walks up the DOM from a clicked element to find the nearest `[data-payload-path]` attribute, returning `{ name, path }`. Extracted to `src/utils/payload-field-identification.ts`.
 
 ### Patch
-A `{ path, value }` pair where `path` is a dot-notation field path and `value` is the replacement string. Patches come from queued content edits, are validated, and then applied to the Payload document.
+A `PayloadCMSPatch` is a `{ path, value }` pair. The client sends a dot-notation path and a string or Lexical document. The server parses untrusted entries before reading the document. It resolves each path against the collection schema and current document using `buildEditableFieldMap()`. Only that server-side map determines how a value is applied. For rich text, `mergeRichText()` copies editable text, formatting and custom URLs into the stored tree, preserving server-side references and metadata. Payload validates the resulting update and enforces access control.
 
 ### Save vs Publish
 - **Save**: Persists changes as a draft update (only affects the draft version, published version unchanged).
@@ -26,13 +26,16 @@ A `{ path, value }` pair where `path` is a dot-notation field path and `value` i
 Design feedback attached to a DOM element. It records the element's identity, bounding box, styles, and accessibility information.
 
 ### Content Edit
-A queued replacement for a Payload field. It shares the annotation marker and element metadata but carries the field path and replacement string in `payloadCMS`. The toolbar stores content edits locally and removes submitted entries after a successful publish or direct save.
+A queued replacement for a Payload field. It shares the annotation marker and element metadata but carries the field path and replacement string or Lexical document in `payloadCMS`. The toolbar stores content edits locally and removes submitted entries after a successful publish or direct save.
+
+### Rich text preview
+The standalone toolbar and rich text editor update a browser store keyed by field path. `RichText` from `payloadcms-visual-editor` and custom client renderers wrapped with `withVisualEditing` from `/client` subscribe through `useSyncExternalStore`. Only subscribers to the edited path receive changes. The current valid edit takes precedence over the queued edit. Closing the editor clears its temporary value, and unmounting the toolbar clears the queue in memory. Server rendering always uses the supplied document.
 
 ### Pending Annotation
 Intermediate state during annotation creation, before the user submits a comment. The live DOM reference (`targetElement`) is stripped when finalized.
 
 ### buildAnnotation
-Pure function extracted from the toolbar. Transforms a `PendingAnnotation` + comment string into a finalized `Annotation`. Does not include server sync metadata — the caller adds that context.
+Transforms a `PendingAnnotation` and an editable value into a finalized `Annotation`. The comment is a plain text summary. The structured value lives in `payloadCMS.value`.
 
 ### Auth & Preview Gating
 Edits are only available to authenticated users who are in Payload's draft/preview mode. Outside preview, elements have no `data-payload-path` attributes and the toolbar doesn't mount.

@@ -87,11 +87,6 @@ const payloadVisualEditor =
       config.admin.components.beforeDashboard = []
     }
 
-    // config.admin.components.beforeDashboard.push(
-    //   `payloadcms-visual-editor/client#BeforeDashboardClient`,
-    // )
-    // config.admin.components.beforeDashboard.push(`payloadcms-visual-editor/rsc#BeforeDashboardServer`)
-
     config.endpoints.push({
       handler: visualEditorMutationHandler,
       method: 'post',
@@ -102,5 +97,8 @@ const payloadVisualEditor =
   }
 
 export { payloadVisualEditor }
-export { createEditableAttrs } from './utilities.js'
-export { buildSourceMap } from './utils/source-map.js'
+export { RichText, type RichTextProps } from './exports/rich-text.js'
+export type { EditableValue } from './types.js'
+export { createEditableAttrs, type EditableAttrs } from './utilities.js'
+export type { RichTextValue } from './utils/rich-text.js'
+export { buildSourceMap, type ContentSourceMap } from './utils/source-map.js'

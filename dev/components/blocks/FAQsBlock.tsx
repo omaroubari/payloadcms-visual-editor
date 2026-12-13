@@ -1,6 +1,7 @@
 import type { FAQsBlock as FAQsBlockType } from '@/payload-types.js'
 
 import { CMSLink } from '@/components/CMSLink'
+import { RichText } from '@/components/RichText'
 import {
   Accordion,
   AccordionContent,
@@ -8,14 +9,16 @@ import {
   AccordionTrigger,
 } from 'dev/components/ui/accordion'
 
+import type { EditableBlock } from './RenderBlocks.js'
+
 export const FAQsBlock = ({
-  description,
-  heading,
+  editable,
+  header,
   items,
   supportLink,
   supportText,
-}: FAQsBlockType) => {
-  if (!heading || !items?.length) {
+}: EditableBlock & FAQsBlockType) => {
+  if (!header || !items?.length) {
     return null
   }
 
@@ -23,16 +26,15 @@ export const FAQsBlock = ({
     <section className="bg-muted py-16 md:py-24">
       <div className="mx-auto max-w-5xl px-4 md:px-6">
         <div>
-          <h2 className="text-foreground text-4xl font-semibold">{heading}</h2>
-          {description ? (
-            <p className="text-muted-foreground mt-4 text-balance text-lg">{description}</p>
-          ) : null}
+          <RichText {...editable('header')} className="[&_p]:text-balance" data={header} />
         </div>
 
         <div className="mt-12">
           <Accordion className="bg-card ring-foreground/5 rounded-(--radius) w-full border border-transparent px-8 py-3 shadow ring-1">
             {items.map((item, index) => {
-              if (!item.question) {return null}
+              if (!item.question) {
+                return null
+              }
 
               return (
                 <AccordionItem
@@ -57,7 +59,7 @@ export const FAQsBlock = ({
               {supportText && supportLink ? ' ' : null}
               <CMSLink
                 {...supportLink}
-                appearance='inline'
+                appearance="inline"
                 className="text-primary font-medium hover:underline"
               />
             </p>

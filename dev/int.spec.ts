@@ -6,8 +6,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import { visualEditorMutationHandler } from '../src/endpoints/visualEditorMutationHandler.js'
 import { createEditableAttrs } from '../src/index.js'
-import { applyPatchesToDocument } from '../src/utils/payloodcms-patches.js'
-import { buildSourceMap } from '../src/utils/source-map.js'
+import { parsePatches } from '../src/utils/parse-patches.js'
+import { applyPatchesToDocument } from '../src/utils/payloadcms-patches.js'
+import { buildEditableFieldMap, buildSourceMap } from '../src/utils/source-map.js'
 
 let payload: Payload
 
@@ -176,59 +177,33 @@ describe('Visual editor save mutation', () => {
     }
   })
 
-  test('applyPatchesToDocument updates an existing string path and rejects invalid patches', () => {
-    expect(
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: 'title', value: 'Updated Home' }],
-      ),
-    ).toMatchObject({
+  function applyPagePatches(document: Record<string, unknown>, input: unknown) {
+    const patches = parsePatches(input)
+    const fields = buildEditableFieldMap(payload.collections.pages.config.fields, document)
+    return applyPatchesToDocument(document, patches, fields)
+  }
+
+  test('applies typed patches only to editable fields in the page schema', () => {
+    const document = { title: 'Home', views: 10 }
+    expect(applyPagePatches(document, [{ path: 'title', value: 'Updated Home' }])).toMatchObject({
       title: 'Updated Home',
     })
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: 'hero.heading', value: 'Updated Home' }],
-      ),
-    ).toThrow('must resolve to an existing string field')
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: '', value: 'Updated Home' }],
-      ),
-    ).toThrow('Patch path is required')
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-        },
-        [{ path: 'title', value: 123 } as never],
-      ),
-    ).toThrow('Patch value for "title" must be a string')
-
-    expect(() =>
-      applyPatchesToDocument(
-        {
-          title: 'Home',
-          views: 10,
-        },
-        [{ path: 'views', value: 'Ten' }],
-      ),
-    ).toThrow('must resolve to an existing string field')
+    for (const path of ['hero.heading', 'views']) {
+      expect(() => applyPagePatches(document, [{ path, value: 'Ten' }])).toThrow(
+        'Patch path does not resolve to an editable field',
+      )
+    }
+    expect(() => applyPagePatches(document, [{ path: '', value: 'Home' }])).toThrow(
+      'Patch path is required',
+    )
+    expect(() => applyPagePatches(document, [{ path: 'title', value: 123 }])).toThrow(
+      'Patch value for "title" must be a string',
+    )
   })
 
   test('applyPatchesToDocument updates existing nested string paths', () => {
     expect(
-      applyPatchesToDocument(
+      applyPagePatches(
         {
           hero: {
             heading: 'Build 10x Faster with Mist',

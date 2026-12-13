@@ -1,0 +1,22 @@
+button.cancel {
+  color: rgb(255 255 255 / 55%);
+  font-weight: 500;
+}
+
+[data-theme='light'] {
+  button.cancel {
+    color: rgb(0 0 0 / 55%);
+  }
+
+  button.apply {
+    background: #1a1a1a;
+    color: white;
+  }
+}
+
+@media (max-width: 350px) {
+  button.apply,
+  button.cancel {
+    padding-inline: 8px;
+  }
+}

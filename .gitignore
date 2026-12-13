@@ -44,6 +44,13 @@ next-env.d.ts
 
 /dev/media
 
+# Local Payload SQLite database, journals, and backups
+/dev/payload.db
+/dev/payload.db-journal
+/dev/payload.db-shm
+/dev/payload.db-wal
+/dev/payload-before-rich-text-*.db
+
 # Playwright
 /test-results/
 /playwright-report/

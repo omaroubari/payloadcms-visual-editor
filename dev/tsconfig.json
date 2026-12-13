@@ -49,7 +49,6 @@
       "@payload-config": ["./payload.config.ts"],
       "payloadcms-visual-editor": ["../src/index.ts"],
       "payloadcms-visual-editor/client": ["../src/exports/client.ts"],
-      "payloadcms-visual-editor/rsc": ["../src/exports/rsc.ts"],
     },
     "noEmit": true,
     "emitDeclarationOnly": false,

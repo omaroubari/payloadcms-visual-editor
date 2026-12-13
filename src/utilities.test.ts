@@ -1,6 +1,3 @@
-/**
- * @vitest-environment jsdom
- */
 import { describe, expect, it } from 'vitest'
 
 import { createEditableAttrs } from './utilities.js'
@@ -18,8 +15,8 @@ describe('createEditableAttrs', () => {
   describe('path not in sourceMap', () => {
     it('returns empty object when path does not exist in sourceMap', () => {
       const sourceMap = {
-        title: 'Hello World',
         'hero.heading': 'Welcome',
+        title: 'Hello World',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('nonexistent')).toEqual({})
@@ -31,20 +28,31 @@ describe('createEditableAttrs', () => {
   describe('path in sourceMap', () => {
     it('returns data-payload-path attribute when path exists in sourceMap', () => {
       const sourceMap = {
-        title: 'Hello World',
         'hero.heading': 'Welcome',
+        title: 'Hello World',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('title')).toEqual({ 'data-payload-path': 'title' })
       expect(editable('hero.heading')).toEqual({ 'data-payload-path': 'hero.heading' })
+    })
+
+    it('includes the serialized Lexical document for a rich-text field', () => {
+      const content = {
+        root: { type: 'root', children: [], direction: null, format: '', indent: 0, version: 1 },
+      }
+
+      expect(createEditableAttrs({ 'hero.content': content })('hero.content')).toEqual({
+        'data-payload-path': 'hero.content',
+        'data-payload-rich-text': JSON.stringify(content),
+      })
     })
   })
 
   describe('empty string value in sourceMap', () => {
     it('returns data-payload-path attribute for empty string values (field exists, editable even if empty)', () => {
       const sourceMap = {
-        title: '',
         'hero.subheading': '',
+        title: '',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('title')).toEqual({ 'data-payload-path': 'title' })
@@ -55,8 +63,8 @@ describe('createEditableAttrs', () => {
   describe('returned function is reusable', () => {
     it('can be called multiple times with different paths', () => {
       const sourceMap = {
-        title: 'Hello',
         description: 'World',
+        title: 'Hello',
       }
       const editable = createEditableAttrs(sourceMap)
       expect(editable('title')).toEqual({ 'data-payload-path': 'title' })
