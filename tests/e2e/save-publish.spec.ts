@@ -545,3 +545,35 @@ test('marks only rejected edits and clears each error independently', async ({ p
     ],
   })
 })
+
+test('saves a button label and FAQ answer without changing neighboring rows', async ({ page }) => {
+  const id = await getHomeDocumentId(page)
+  const { layout } = await readDocument(page, id, true)
+  const expected = structuredClone(layout)
+  const faq = expected[3]
+  const cta = expected[4]
+  if (faq.blockType !== 'faqs' || cta.blockType !== 'cta' || !cta.links?.length) {
+    throw new Error('Expected seeded FAQs and CTA')
+  }
+  faq.items[0].answer = 'Updated answer'
+  cta.links[0].link.label = 'Join now'
+
+  await enterHomePreview(page)
+  await openToolbar(page)
+  const link = page.locator('[data-payload-path="layout.4.links.0.link.label"]')
+  await stageFieldEdit(page, link, 'Join now')
+  await expect(link).toHaveAttribute('href', '/admin')
+  const trigger = page.locator('[data-slot="accordion-trigger"]').first()
+  // Click the chevron at the right edge. The question itself opens its text editor.
+  const width = await trigger.evaluate((button) => button.clientWidth)
+  await trigger.click({ position: { x: width - 8, y: 16 } })
+  const answer = page.locator('[data-payload-path="layout.3.items.0.answer"]')
+  await expect(answer).toBeVisible()
+  await stageFieldEdit(page, answer, 'Updated answer')
+  try {
+    await applyToolbarAction(page, 'Save')
+    expect((await readDocument(page, id, true)).layout).toEqual(expected)
+  } finally {
+    await saveLayout(page, id, layout)
+  }
+})

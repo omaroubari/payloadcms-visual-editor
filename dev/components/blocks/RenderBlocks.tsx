@@ -39,7 +39,7 @@ export const RenderBlocks = ({ blocks, sourceMap }: RenderBlocksProps) => {
           case 'features':
             return <FeaturesBlock {...block} editable={editable} key={key} />
           case 'mediaBlock':
-            return <MediaBlock {...block} key={key} />
+            return <MediaBlock {...block} editable={editable} key={key} />
           case 'testimonials':
             return <TestimonialsBlock {...block} editable={editable} key={key} />
         }

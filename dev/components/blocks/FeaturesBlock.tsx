@@ -179,10 +179,20 @@ export const FeaturesBlock = ({
                 >
                   <Icon className="text-primary size-5" />
                   {feature.title ? (
-                    <h3 className="text-foreground mt-5 text-lg font-semibold">{feature.title}</h3>
+                    <h3
+                      {...editable(`features.${index}.title`)}
+                      className="text-foreground mt-5 text-lg font-semibold"
+                    >
+                      {feature.title}
+                    </h3>
                   ) : null}
                   {feature.description ? (
-                    <p className="text-muted-foreground mt-3 text-balance">{feature.description}</p>
+                    <p
+                      {...editable(`features.${index}.description`)}
+                      className="text-muted-foreground mt-3 text-balance"
+                    >
+                      {feature.description}
+                    </p>
                   ) : null}
                   {renderIllustration(feature.illustration)}
                 </Card>

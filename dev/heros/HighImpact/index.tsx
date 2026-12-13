@@ -38,10 +38,7 @@ export const HighImpactHero: React.FC<HeroData> = ({
           <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
             <div>
               {announcement ? (
-                <div
-                  {...editable('hero.announcement')}
-                  className="hover:bg-foreground/5 mx-auto flex w-fit items-center justify-center gap-2 rounded-md py-0.5 pl-1 pr-3 transition-colors duration-150"
-                >
+                <div className="hover:bg-foreground/5 mx-auto flex w-fit items-center justify-center gap-2 rounded-md py-0.5 pl-1 pr-3 transition-colors duration-150">
                   <div
                     aria-hidden
                     className="border-background bg-linear-to-b dark:inset-shadow-2xs to-foreground from-primary relative flex size-5 items-center justify-center rounded border shadow-md shadow-black/20 ring-1 ring-black/10"
@@ -50,7 +47,9 @@ export const HighImpactHero: React.FC<HeroData> = ({
                     <div className="absolute inset-x-1.5 inset-y-0 border-x border-dotted border-white/25" />
                     <Sparkle className="size-3 fill-white stroke-white drop-shadow" />
                   </div>
-                  <span className="font-medium">{announcement}</span>
+                  <span {...editable('hero.announcement')} className="font-medium">
+                    {announcement}
+                  </span>
                 </div>
               ) : null}
 
@@ -73,7 +72,12 @@ export const HighImpactHero: React.FC<HeroData> = ({
               {links?.length ? (
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   {links.map(({ link }, index) => (
-                    <CMSLink key={index} {...link} size="lg" />
+                    <CMSLink
+                      key={index}
+                      {...link}
+                      labelAttrs={editable(`hero.links.${index}.link.label`)}
+                      size="lg"
+                    />
                   ))}
                 </div>
               ) : null}

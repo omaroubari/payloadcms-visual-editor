@@ -21,12 +21,51 @@ test('toolbar settings show the package version', async ({ page }) => {
 })
 
 test.describe('Editable field identification', () => {
-  test('identifies editable hero fields in authenticated preview', async ({ page }) => {
+  test('marks every visible CMS field on the seeded home page, including collapsed answers', async ({
+    page,
+  }) => {
     await login(page)
     await enterHomePreview(page)
 
-    await expect(page.locator('[data-payload-path="hero.heading"]')).toBeVisible()
-    await expect(page.locator('[data-payload-path="hero.subheading"]')).toBeVisible()
+    const rows = [0, 1, 2]
+    const paths = [
+      'hero.announcement',
+      'hero.heading',
+      'hero.subheading',
+      'hero.links.0.link.label',
+      'hero.links.1.link.label',
+      'layout.0.eyebrow',
+      'layout.0.header',
+      'layout.0.items.0.richText',
+      'layout.0.items.1.richText',
+      'layout.1.header',
+      ...rows.flatMap((i) => [
+        `layout.1.features.${i}.title`,
+        `layout.1.features.${i}.description`,
+      ]),
+      'layout.2.header',
+      ...rows.flatMap((i) => [
+        `layout.2.items.${i}.name`,
+        `layout.2.items.${i}.role`,
+        `layout.2.items.${i}.content`,
+      ]),
+      'layout.3.header',
+      ...rows.flatMap((i) => [`layout.3.items.${i}.question`, `layout.3.items.${i}.answer`]),
+      'layout.3.supportText',
+      'layout.3.supportLink.label',
+      'layout.4.header',
+      'layout.4.links.0.link.label',
+      'layout.4.links.1.link.label',
+      'layout.5.caption',
+    ]
+    const markers = page.locator('main [data-payload-path]')
+    await expect(markers).toHaveCount(paths.length)
+    expect(
+      await markers.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute('data-payload-path')).sort(),
+      ),
+    ).toEqual(paths.sort())
+    await expect(page.locator('main [data-payload-rich-text]')).toHaveCount(7)
   })
 
   test('clicking a CMS field opens the edit popup', async ({ page }) => {
@@ -82,7 +121,7 @@ test.describe('Editable field identification', () => {
     await page.getByLabel('Text segment 1', { exact: true }).fill('Local copy')
     await page.getByRole('button', { name: 'Apply changes', exact: true }).click()
     await expect(page.locator('dialog[data-annotation-popup]')).toHaveCount(0)
-    await page.reload()
+    await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(title).toHaveText('Local copy')
     await openToolbar(page)
     await header.locator('p').click()

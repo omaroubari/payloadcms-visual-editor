@@ -43,10 +43,12 @@ export const FAQsBlock = ({
                   value={`item-${index + 1}`}
                 >
                   <AccordionTrigger className="cursor-pointer text-base hover:no-underline">
-                    {item.question}
+                    <span {...editable(`items.${index}.question`)}>{item.question}</span>
                   </AccordionTrigger>
-                  <AccordionContent>
-                    <p className="text-base">{item.answer}</p>
+                  <AccordionContent keepMounted>
+                    <p {...editable(`items.${index}.answer`)} className="text-base">
+                      {item.answer}
+                    </p>
                   </AccordionContent>
                 </AccordionItem>
               )
@@ -55,12 +57,13 @@ export const FAQsBlock = ({
 
           {supportText || supportLink ? (
             <p className="text-muted-foreground mt-6">
-              {supportText}
+              {supportText ? <span {...editable('supportText')}>{supportText}</span> : null}
               {supportText && supportLink ? ' ' : null}
               <CMSLink
                 {...supportLink}
                 appearance="inline"
                 className="text-primary font-medium hover:underline"
+                labelAttrs={editable('supportLink.label')}
               />
             </p>
           ) : null}

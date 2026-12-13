@@ -1,5 +1,6 @@
-import type { Page, Post } from '@/payload-types';
-import type { ButtonProps } from 'dev/components/ui/button';
+import type { Page, Post } from '@/payload-types'
+import type { ButtonProps } from 'dev/components/ui/button'
+import type { EditableAttrs } from 'payloadcms-visual-editor'
 
 import { Button } from 'dev/components/ui/button'
 import { cn } from 'dev/lib/utils'
@@ -10,6 +11,7 @@ type CMSLinkType = {
   children?: React.ReactNode
   className?: string
   label?: null | string
+  labelAttrs?: EditableAttrs
   newTab?: boolean | null
   reference?: {
     relationTo: 'pages' | 'posts'
@@ -27,6 +29,7 @@ export const CMSLink = (props: CMSLinkType) => {
     children,
     className,
     label,
+    labelAttrs,
     newTab,
     reference,
     size: sizeFromProps,
@@ -42,11 +45,12 @@ export const CMSLink = (props: CMSLinkType) => {
       ? `${reference?.relationTo !== 'pages' ? `/${reference?.relationTo}` : ''}/${referencedSlug}`
       : url
 
-  if (!href) {return null}
+  if (!href) {
+    return null
+  }
 
   const size = appearance === 'link' ? 'default' : sizeFromProps
   const newTabProps = newTab ? { rel: 'noopener noreferrer', target: '_blank' } : {}
-  ///
 
   const variant = appearance === 'outline' ? 'outline' : 'default'
   const isExternal = /^(https?:|mailto:|tel:)/.test(href)
@@ -57,10 +61,7 @@ export const CMSLink = (props: CMSLinkType) => {
         className={cn(className)}
         nativeButton={false}
         render={
-          <a
-            href={href}
-            {...newTabProps}
-          >
+          <a {...labelAttrs} href={href} {...newTabProps}>
             {label}
           </a>
         }
@@ -73,9 +74,9 @@ export const CMSLink = (props: CMSLinkType) => {
   /* Ensure we don't break any styles set by richText */
   if (appearance === 'inline') {
     return (
-      <Link className={cn(className)} href={href || url || ''} {...newTabProps}>
-        {label && label}
-        {children && children}
+      <Link {...labelAttrs} className={cn(className)} href={href || url || ''} {...newTabProps}>
+        {label}
+        {children}
       </Link>
     )
   }
@@ -84,7 +85,7 @@ export const CMSLink = (props: CMSLinkType) => {
     <Button
       className={cn(className)}
       nativeButton={false}
-      render={<Link href={href} />}
+      render={<Link {...labelAttrs} href={href} />}
       size={size}
       variant={variant}
     >
