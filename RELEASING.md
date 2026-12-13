@@ -16,6 +16,8 @@
 
 ## Local validation
 
+CI runs in the official Playwright image with browsers preinstalled. When upgrading `@playwright/test`, update the matching image tag and digest in `ci.yml`.
+
 Use Node 24.17.0 with its bundled npm and pnpm 11.18.0. The pnpm lockfile drives CI. Run from the repository root.
 
 ```sh

@@ -10,6 +10,10 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    # Keep the browser image in sync with @playwright/test.
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d
+      options: --shm-size=1g
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,7 +30,6 @@ jobs:
       - run: pnpm test:release
       - run: pnpm test:unit
       - run: pnpm test:int
-      - run: pnpm exec playwright install --with-deps chromium --only-shell
       - run: pnpm test:e2e
       - run: pnpm build
       - run: pnpm check:package
