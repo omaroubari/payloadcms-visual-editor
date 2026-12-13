@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: read
@@ -35,7 +35,7 @@ jobs:
   version:
     needs: gate
     if: needs.gate.outputs.version == ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency: changesets-main
     permissions:
       contents: write
@@ -66,7 +66,7 @@ jobs:
   publish:
     needs: [gate, verify]
     if: needs.gate.outputs.version != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency: npm-production
     environment: npm
     permissions:
