@@ -1,6 +1,3 @@
-/**
- * @vitest-environment jsdom
- */
 import { describe, expect, it } from 'vitest'
 
 import { createEditableAttrs } from './utilities.js'
@@ -37,6 +34,17 @@ describe('createEditableAttrs', () => {
       const editable = createEditableAttrs(sourceMap)
       expect(editable('title')).toEqual({ 'data-payload-path': 'title' })
       expect(editable('hero.heading')).toEqual({ 'data-payload-path': 'hero.heading' })
+    })
+
+    it('includes the serialized Lexical document for a rich-text field', () => {
+      const content = {
+        root: { children: [], direction: null, format: '', indent: 0, type: 'root', version: 1 },
+      }
+
+      expect(createEditableAttrs({ 'hero.content': content })('hero.content')).toEqual({
+        'data-payload-path': 'hero.content',
+        'data-payload-rich-text': JSON.stringify(content),
+      })
     })
   })
 

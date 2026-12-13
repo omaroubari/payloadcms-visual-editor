@@ -1,17 +1,13 @@
 'use client'
 
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react'
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+
+import type { EditableValue } from '../../utils/rich-text.js'
 
 import { originalSetTimeout } from '../../utils/freeze-animations.js'
+import { EditorActions } from '../editor-actions.js'
 import { IconTrash } from '../icons/icons.js'
+import { RichTextEditor } from '../rich-text-editor/index.js'
 import styles from './styles.module.scss'
 
 // =============================================================================
@@ -40,15 +36,17 @@ function focusBypassingTraps(el: HTMLElement | null) {
 // =============================================================================
 
 export interface AnnotationPopupCSSProps {
-  /** Custom color for submit button and textarea focus (hex) */
+  /** Accent for design feedback. CMS fields use the content edit theme. */
   accentColor?: string
+  anchor: { x: number; y: number }
   /** Computed styles for the selected element */
   computedStyles?: Record<string, string>
   /** Element name to display in header */
   element: string
   error?: string
+  fieldPath?: string
   /** Initial value for textarea (for edit mode) */
-  initialValue?: string
+  initialValue?: EditableValue
   /** External exit state (parent controls exit animation) */
   isExiting?: boolean
   /** Light mode styling */
@@ -58,13 +56,11 @@ export interface AnnotationPopupCSSProps {
   /** Called when delete button is clicked (only shown if provided) */
   onDelete?: () => void
   /** Called when annotation is submitted with text */
-  onSubmit: (text: string) => void
+  onSubmit: (value: EditableValue) => void
   /** Placeholder text for the textarea */
   placeholder?: string
   /** Optional selected/highlighted text */
   selectedText?: string
-  /** Position styles (left, top) */
-  style?: React.CSSProperties
   /** Label for submit button (default: "Add") */
   submitLabel?: string
   /** Optional timestamp display (e.g., "@ 1.23s" for animation feedback) */
@@ -80,11 +76,59 @@ export interface AnnotationPopupCSSHandle {
 // Component
 // =============================================================================
 
-export const AnnotationPopupCSS = function AnnotationPopupCSS({
+type PopupProps = {
+  ref?: React.RefObject<AnnotationPopupCSSHandle | null>
+} & AnnotationPopupCSSProps
+
+export function AnnotationPopupCSS({ initialValue = '', ...props }: PopupProps) {
+  const [viewport, setViewport] = useState(() => ({
+    height: window.innerHeight,
+    width: window.innerWidth,
+  }))
+  useEffect(() => {
+    const resize = () => setViewport({ height: window.innerHeight, width: window.innerWidth })
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+
+  // Marker x is a percentage, while y is already in viewport pixels.
+  const { x, y } = props.anchor
+  const width = Math.min(typeof initialValue === 'string' ? 280 : 500, viewport.width - 40)
+  const edge = 20 + width / 2
+  const left = Math.max(edge, Math.min(viewport.width - edge, (x / 100) * viewport.width))
+  const above = y > viewport.height - 290 && y > viewport.height / 2
+  const offset = Math.max(20, (above ? viewport.height - y : y) + 20)
+  const style = {
+    left,
+    maxHeight: viewport.height - offset - 20,
+    width,
+    ...(above ? { bottom: offset } : { top: offset }),
+  }
+
+  if (typeof initialValue !== 'string') {
+    return (
+      <RichTextEditor
+        error={props.error}
+        fieldPath={props.fieldPath}
+        initialValue={initialValue}
+        isExiting={props.isExiting}
+        lightMode={props.lightMode}
+        onCancel={props.onCancel}
+        onDelete={props.onDelete}
+        onSubmit={props.onSubmit}
+        style={style}
+      />
+    )
+  }
+  return <TextPopup {...props} initialValue={initialValue} style={style} />
+}
+
+function TextPopup({
   accentColor = '#3c82f7',
   computedStyles,
   element,
   error,
+  fieldPath,
   initialValue = '',
   isExiting = false,
   lightMode = false,
@@ -97,12 +141,12 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
   style,
   submitLabel = 'Add',
   timestamp,
-}: { ref?: React.RefObject<AnnotationPopupCSSHandle | null> } & AnnotationPopupCSSProps) {
+}: { initialValue: string; style: React.CSSProperties } & PopupProps) {
   const errorId = useId()
-  const [text, setText] = useState(initialValue)
+  const [value, setValue] = useState(initialValue)
+  const canSubmit = Boolean(value.trim())
   const [isShaking, setIsShaking] = useState(false)
   const [animState, setAnimState] = useState<'enter' | 'entered' | 'exit' | 'initial'>('initial')
-  const [isFocused, setIsFocused] = useState(false)
   const [isStylesExpanded, setIsStylesExpanded] = useState(false) // Computed styles accordion state
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
@@ -127,6 +171,10 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
       setAnimState('entered')
     }, 200) // Match animation duration
     const focusTimer = originalSetTimeout(() => {
+      // Don't move a caret or selection the user has already placed.
+      if (popupRef.current?.contains(document.activeElement)) {
+        return
+      }
       const textarea = textareaRef.current
       if (textarea) {
         focusBypassingTraps(textarea)
@@ -177,11 +225,11 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
 
   // Handle submit
   const handleSubmit = useCallback(() => {
-    if (!text.trim()) {
+    if (!canSubmit) {
       return
     }
-    onSubmit(text.trim())
-  }, [text, onSubmit])
+    onSubmit(value.trim())
+  }, [value, canSubmit, onSubmit])
 
   // Handle keyboard
   const handleKeyDown = useCallback(
@@ -214,11 +262,13 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
 
   return (
     <div
+      aria-label={element}
       className={popupClassName}
       data-annotation-popup
-      // onClick={(e) => e.stopPropagation()}
+      data-content-edit={fieldPath ? true : undefined}
       ref={popupRef}
-      style={style}
+      role="dialog"
+      style={{ ...style, '--annotation-accent': accentColor } as React.CSSProperties}
     >
       <div className={styles.header}>
         {computedStyles && Object.keys(computedStyles).length > 0 ? (
@@ -285,16 +335,14 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
 
       <textarea
         aria-describedby={error ? errorId : undefined}
+        aria-label={placeholder}
         className={styles.textarea}
-        onBlur={() => setIsFocused(false)}
-        onChange={(e) => setText(e.target.value)}
-        onFocus={() => setIsFocused(true)}
+        onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         ref={textareaRef}
         rows={2}
-        style={{ borderColor: isFocused ? accentColor : undefined }}
-        value={text}
+        value={value}
       />
 
       {error && (
@@ -306,25 +354,38 @@ export const AnnotationPopupCSS = function AnnotationPopupCSS({
       <div className={styles.actions}>
         {onDelete && (
           <div className={styles.deleteWrapper}>
-            <button className={styles.deleteButton} onClick={onDelete} type="button">
+            <button
+              aria-label="Delete edit"
+              className={styles.deleteButton}
+              onClick={onDelete}
+              type="button"
+            >
               <IconTrash size={22} />
             </button>
           </div>
         )}
-        <button className={styles.cancel} onClick={handleCancel}>
-          Cancel
-        </button>
-        <button
-          className={styles.submit}
-          disabled={!text.trim()}
-          onClick={handleSubmit}
-          style={{
-            backgroundColor: accentColor,
-            opacity: text.trim() ? 1 : 0.4,
-          }}
-        >
-          {submitLabel}
-        </button>
+        {fieldPath ? (
+          <EditorActions
+            disabled={!canSubmit}
+            label={submitLabel}
+            onCancel={handleCancel}
+            onSubmit={handleSubmit}
+          />
+        ) : (
+          <>
+            <button className={styles.cancel} onClick={handleCancel} type="button">
+              Cancel
+            </button>
+            <button
+              className={styles.submit}
+              disabled={!canSubmit}
+              onClick={handleSubmit}
+              type="button"
+            >
+              {submitLabel}
+            </button>
+          </>
+        )}
       </div>
     </div>
   )

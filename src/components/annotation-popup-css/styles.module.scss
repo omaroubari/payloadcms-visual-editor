@@ -1,3 +1,5 @@
+@use '../editor-panel' as panel;
+
 // Annotation Popup - CSS-only version (no framer-motion)
 // Uses CSS animations for all transitions
 
@@ -67,21 +69,12 @@
 .popup {
   position: fixed;
   transform: translateX(-50%);
-  width: 280px;
+  box-sizing: border-box;
+  overflow-y: auto;
+
   padding: 0.75rem 1rem 14px;
-  background: #1a1a1a;
-  border-radius: 16px;
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.3),
-    0 0 0 1px rgba(255, 255, 255, 0.08);
+  @include panel.surface;
   z-index: 100001;
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
   will-change: transform, opacity;
 
   // Initial state (before animation)
@@ -259,12 +252,8 @@
   outline: none;
   transition: border-color 0.15s ease;
 
-  &:focus {
-    border-color: var(--agentation-color-blue);
-  }
-
-  &.green:focus {
-    border-color: var(--agentation-color-green);
+  .popup &:focus {
+    border-color: var(--annotation-accent);
   }
 
   &::placeholder {
@@ -321,6 +310,7 @@
 }
 
 .submit {
+  background-color: var(--annotation-accent);
   color: white;
 
   &:hover:not(:disabled) {
@@ -329,6 +319,21 @@
 
   &:disabled {
     cursor: not-allowed;
+    opacity: 0.4;
+  }
+}
+
+.popup[data-content-edit] {
+  .textarea {
+    caret-color: var(--content-edit-icon);
+
+    &:focus {
+      border-color: color-mix(in srgb, var(--content-edit-icon) 72%, transparent);
+    }
+
+    &::selection {
+      background: color-mix(in srgb, var(--content-edit-icon) 35%, transparent);
+    }
   }
 }
 
@@ -369,10 +374,7 @@
 
 .light {
   &.popup {
-    background: #fff;
-    box-shadow:
-      0 4px 24px rgba(0, 0, 0, 0.12),
-      0 0 0 1px rgba(0, 0, 0, 0.06);
+    @include panel.light-surface;
   }
 
   .element {

@@ -31,7 +31,7 @@ try {
 
   const archive = join(temp, 'npm', file)
   writeFileSync(join(temp, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
-  const peers = ['payload', 'react', 'react-dom', '@types/react'].map(
+  const peers = ['payload', 'react', 'react-dom', '@types/react', '@payloadcms/richtext-lexical'].map(
     (name) => name + '@' + pkg.devDependencies[name],
   )
   run(
@@ -55,6 +55,7 @@ try {
     import * as rsc from 'payloadcms-visual-editor/rsc'
     assert.equal(typeof payloadVisualEditor({}), 'function')
     assert.equal(typeof createEditableAttrs, 'function')
+    assert.equal(typeof rsc.RichText, 'function')
     assert(import.meta.resolve('payloadcms-visual-editor/client').includes('/node_modules/payloadcms-visual-editor/dist/'))
   `,
   )
@@ -63,9 +64,10 @@ try {
     join(temp, 'consumer.ts'),
     `
     import { payloadVisualEditor, createEditableAttrs } from 'payloadcms-visual-editor'
-    import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
-    import * as rsc from 'payloadcms-visual-editor/rsc'
-    export { payloadVisualEditor, createEditableAttrs, VisualEditorToolbar, rsc }
+    import { VisualEditorToolbar, withVisualEditing, useRichTextPreview } from 'payloadcms-visual-editor/client'
+    import { RichText, type RichTextProps } from 'payloadcms-visual-editor/rsc'
+    const render = (props: RichTextProps) => RichText(props)
+    export { payloadVisualEditor, createEditableAttrs, VisualEditorToolbar, withVisualEditing, useRichTextPreview, render }
   `,
   )
   run(
@@ -87,7 +89,7 @@ try {
   const result = await build({
     absWorkingDir: temp,
     stdin: {
-      contents: "export { VisualEditorToolbar } from 'payloadcms-visual-editor/client'",
+      contents: "export { VisualEditorToolbar, withVisualEditing, useRichTextPreview } from 'payloadcms-visual-editor/client'",
       resolveDir: temp,
     },
     bundle: true,

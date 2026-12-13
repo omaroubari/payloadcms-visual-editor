@@ -1,22 +1,15 @@
+import type { EditableBlock } from './RenderBlocks.js'
+import { RichText } from '@/components/RichText'
+import type { TestimonialsBlock as TestimonialsBlockType } from '@/payload-types'
 import { Avatar, AvatarFallback, AvatarImage } from 'dev/components/ui/avatar'
 import { cn } from 'dev/lib/utils'
 import { Star } from 'lucide-react'
 
-type TestimonialItem = {
-  avatarUrl?: string | null
-  content?: string | null
-  name?: string | null
-  role?: string | null
-  stars?: '1' | '2' | '3' | '4' | '5' | null
-}
-
-export type TestimonialsBlockProps = {
-  description?: string | null
-  heading?: string | null
-  items?: TestimonialItem[] | null
-}
-
-export const TestimonialsBlock = ({ description, heading, items }: TestimonialsBlockProps) => {
+export const TestimonialsBlock = ({
+  editable,
+  header,
+  items,
+}: TestimonialsBlockType & EditableBlock) => {
   if (!items?.length) {
     return null
   }
@@ -25,17 +18,7 @@ export const TestimonialsBlock = ({ description, heading, items }: TestimonialsB
     <section>
       <div className="py-24">
         <div className="@container mx-auto w-full max-w-5xl px-6">
-          {heading || description ? (
-            <div className="mb-12 max-w-2xl">
-              {heading ? (
-                <h2 className="text-foreground text-balance text-4xl font-semibold">{heading}</h2>
-              ) : null}
-              {description ? (
-                <p className="text-muted-foreground mt-4 text-lg">{description}</p>
-              ) : null}
-            </div>
-          ) : null}
-
+          <RichText {...editable('header')} data={header} className="mb-12 max-w-2xl" />
           <div className="@lg:grid-cols-2 @3xl:grid-cols-3 @3xl:gap-12 grid gap-6">
             {items.map((testimonial, index) => {
               const stars = Number(testimonial.stars ?? '5')

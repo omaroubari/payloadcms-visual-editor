@@ -38,6 +38,58 @@ test.describe('Editable field identification', () => {
     await expect(page.getByPlaceholder(editValuePlaceholder, { exact: true })).toBeVisible()
   })
 
+  test('anchors rich text beside the click and flips above near the bottom', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await login(page)
+    await enterHomePreview(page)
+    await openToolbar(page)
+    const title = page.locator('[data-payload-path="layout.0.header"] h2')
+    const popup = page.locator('dialog[data-annotation-popup]')
+
+    for (const y of [200, 650]) {
+      await title.evaluate(
+        (el, y) => window.scrollBy(0, el.getBoundingClientRect().top - y + 10),
+        y,
+      )
+      const field = (await title.boundingBox())!
+      const x = Math.floor(field.x + 180)
+      // Click at exact viewport coordinates, independent of subpixel text layout.
+      await page.mouse.click(x, y)
+      await expect(popup).toBeVisible()
+      await expect
+        .poll(async () => {
+          const box = (await popup.boundingBox())!
+          return Math.round(y === 200 ? box.y - y : y - box.y - box.height)
+        })
+        .toBe(20)
+      const box = (await popup.boundingBox())!
+      expect(Math.round(box.x + box.width / 2)).toBe(x)
+      await page.keyboard.press('Escape')
+      await expect(popup).toHaveCount(0)
+    }
+  })
+
+  test('restores a staged rich text preview after reload and reverts it on deletion', async ({
+    page,
+  }) => {
+    await login(page)
+    await enterHomePreview(page)
+    await openToolbar(page)
+    const header = page.locator('[data-payload-path="layout.0.header"]')
+    const title = header.locator('h2')
+    const original = await title.innerText()
+    await title.click()
+    await page.getByLabel('Text segment 1', { exact: true }).fill('Local copy')
+    await page.getByRole('button', { name: 'Apply changes', exact: true }).click()
+    await expect(page.locator('dialog[data-annotation-popup]')).toHaveCount(0)
+    await page.reload()
+    await expect(title).toHaveText('Local copy')
+    await openToolbar(page)
+    await header.locator('p').click()
+    await page.getByRole('button', { name: 'Delete edit' }).click()
+    await expect(title).toHaveText(original)
+  })
+
   test('clicking non-editable content leaves the edit popup closed', async ({ page }) => {
     await login(page)
     await enterHomePreview(page)

@@ -5,13 +5,9 @@ export const Features: Block = {
   interfaceName: 'FeaturesBlock',
   fields: [
     {
-      name: 'heading',
-      type: 'text',
+      name: 'header',
+      type: 'richText',
       required: true,
-    },
-    {
-      name: 'description',
-      type: 'textarea',
     },
     {
       name: 'features',

@@ -43,6 +43,7 @@ next-env.d.ts
 .env
 
 /dev/media
+/dev/payload-before-rich-text-*.db
 
 # Playwright
 /test-results/

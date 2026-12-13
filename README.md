@@ -8,7 +8,7 @@ Edit CMS content directly on your live pages. Annotate everything else.
 
 ## Features
 
-- **Inline Content Editing** — Click any CMS-managed text field on your page to edit, save as draft, or publish without ever opening the admin panel *(text fields only — other fields coming soon)*
+- **Inline Content Editing** — Edit text, textarea, and Lexical rich text fields in preview, then save a draft or publish from the toolbar.
 - **Visual Annotation Mode** — Place numbered markers anywhere on the page — perfect for elements that live in code rather than your CMS
 - **Feedback Export** — Copy annotations as Markdown. MCP and webhooks are coming soon.
 - **Draft-Aware** — Full integration with Payload's draft mode, including save and publish from the toolbar
@@ -56,58 +56,67 @@ export default buildConfig({
 })
 ```
 
-### 2. Mark your frontend elements as editable
+### 2. Mark fields and mount the toolbar
 
-Use the `createEditableAttrs` helper to extract editable paths from the `_sourceMap` field, then spread the attributes on your elements.
+Use `createEditableAttrs` once per page. Spread `editable(path)` onto a text element or the plugin's `RichText` component. Mount one toolbar anywhere in the same preview page.
 
 ```tsx
-// app/(frontend)/[slug]/page.tsx
-import { getPayload } from 'payload'
-import { createEditableAttrs } from 'payloadcms-visual-editor'
+import { createEditableAttrs, type ContentSourceMap } from 'payloadcms-visual-editor'
+import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
+import { RichText } from 'payloadcms-visual-editor/rsc'
 
-export default async function Page({ params }) {
-  const payload = await getPayload({ config: configPromise })
+// Inside your existing page component, after loading the page:
+const sourceMap = draft ? (page._sourceMap as ContentSourceMap | undefined) : undefined
+const editable = createEditableAttrs(sourceMap)
 
-  const pageResult = await payload.find({
-    collection: 'pages',
-    context: {
-      contentSourceMap: true,
-    },
-    draft: true,
-    limit: 1,
-  })
-
-  const page = pageResult.docs[0]
-  const editable = createEditableAttrs(page._sourceMap)
-
-  return (
+return (
+  <>
     <main>
       <h1 {...editable('title')}>{page.title}</h1>
-      <p {...editable('description')}>{page.description}</p>
+      <RichText {...editable('header')} data={page.header} />
     </main>
-  )
-}
+    {sourceMap && (
+      <VisualEditorToolbar
+        documentInfo={{ id: page.id, collection: 'pages', hasDrafts: true }}
+        key={page.id}
+      />
+    )}
+  </>
+)
 ```
 
-### 3. Mount the toolbar on your page
+The `/rsc` component uses your installed `@payloadcms/richtext-lexical` package. Without editable attributes it delegates directly to Payload. In preview it subscribes to that field and puts the marker on the container. With `disableContainer`, the public output stays unwrapped and preview uses a plain div for the click target.
+
+### 3. Customize rendering if needed
+
+You can pass Payload's usual `converters`, `disableIndent`, and `disableTextAlign` props. In Next.js, define function-valued converters inside a shared `'use client'` renderer so they don't cross the server/client boundary. See `dev/components/RichText.tsx`.
+
+If you already have a client renderer that takes a Lexical `data` prop, wrap it once. Its existing props are forwarded, and it doesn't have to forward HTML attributes.
 
 ```tsx
-import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
+'use client'
 
-{
-  draft && page._sourceMap ? (
-    <VisualEditorToolbar
-      documentInfo={{
-        id: page.id,
-        collection: 'pages',
-        hasDrafts: true,
-      }}
-    />
-  ) : null
-}
+import { withVisualEditing } from 'payloadcms-visual-editor/client'
+import { MyRichText } from './MyRichText'
+
+export const RichText = withVisualEditing(MyRichText)
 ```
 
+Use the same `<RichText {...editable('header')} data={page.header} />` at each call site. For a custom integration that owns its own markup, the lower-level `useRichTextPreview(path, data)` hook remains available from `/client`.
+
 ### 4. Start editing
+
+Only supply the source map in authenticated preview. Rich text markers include the serialized Lexical value in `data-payload-rich-text` so the editor can preserve details that aren't visible in the rendered page.
+
+Select words within a text segment to format them, or place the caret inside a segment to format the whole segment. Use Cmd or Ctrl with B, I, or U for bold, italic, or underline. Cmd/Ctrl+Z undoes an edit, Shift+Cmd/Ctrl+Z redoes it, and Cmd/Ctrl+Enter applies changes.
+
+Edit link labels inline and custom URLs below the text. Internal link destinations, uploads, embedded blocks, and custom nodes stay intact. Use Payload's admin editor to restructure the document or replace embeds.
+
+Choose **Apply changes** to stage the edit, then **Save** or **Publish** in the toolbar. With live preview enabled, typing, formatting, undo, and redo update the page immediately. Cancel restores the previous staged edit or the original field. Invalid link destinations stay out of the preview.
+
+For rich text in blocks and arrays, include the zero-based row indexes in the field path. The demo uses `layout.0.header` for the first block's header and `layout.0.items.1.richText` for its second Content item. Both render through `dev/components/RichText.tsx`.
+
+If you already have a SQLite demo database from before the block conversion, run `node dev/scripts/migrate-block-rich-text.mjs` with Node 24 before starting the dev server. The script backs up the database and converts the existing block and item copy in both pages and page versions. Fresh demo databases use the new fields automatically.
 
 Open a draft page on your frontend and activate the toolbar at the bottom of the viewport.
 

@@ -1,5 +1,11 @@
 import type { Field } from 'payload'
 
+import type { EditableValue } from './rich-text.js'
+
+import { isRichTextValue } from './rich-text.js'
+
+export type ContentSourceMap = Record<string, EditableValue>
+
 // =============================================================================
 // PayloadCMS Content Source Map Utilities
 //
@@ -41,7 +47,7 @@ function appendPath(path: string, segment: string): string {
 }
 
 /**
- * Recursively traverses Payload fields and builds a source map of editable text values.
+ * Recursively traverses Payload fields and builds a source map of editable values.
  * @param params.fields - Array of Payload fields to process
  * @param params.path - Current path in dot notation
  * @param params.source - Source document object to extract values from
@@ -50,21 +56,54 @@ function appendPath(path: string, segment: string): string {
 function addEditableFields({
   fields,
   path,
+  richTextOnly = false,
   source,
   sourceMap,
 }: {
   fields: Field[]
   path: string
+  richTextOnly?: boolean
   source: unknown
-  sourceMap: Record<string, string>
+  sourceMap: ContentSourceMap
 }): void {
   for (const field of fields) {
     switch (field.type) {
+      case 'array':
+      case 'blocks': {
+        const rows = getNamedValue(source, field.name)
+        if (!Array.isArray(rows)) {
+          break
+        }
+
+        rows.forEach((row, index) => {
+          if (!isRecord(row)) {
+            return
+          }
+          const rowFields =
+            field.type === 'array'
+              ? field.fields
+              : field.blocks.find((block) => block.slug === row.blockType)?.fields
+          if (!rowFields) {
+            return
+          }
+
+          addEditableFields({
+            fields: rowFields,
+            path: appendPath(path, `${field.name}.${index}`),
+            richTextOnly: true,
+            source: row,
+            sourceMap,
+          })
+        })
+        break
+      }
+
       case 'collapsible':
       case 'row': {
         addEditableFields({
           fields: field.fields,
           path,
+          richTextOnly,
           source,
           sourceMap,
         })
@@ -78,9 +117,20 @@ function addEditableFields({
         addEditableFields({
           fields: field.fields,
           path: nextPath,
+          richTextOnly,
           source: nextSource,
           sourceMap,
         })
+        break
+      }
+
+      case 'richText': {
+        const value = getNamedValue(source, field.name)
+
+        if (isRichTextValue(value)) {
+          sourceMap[appendPath(path, field.name)] = value
+        }
+
         break
       }
 
@@ -90,6 +140,7 @@ function addEditableFields({
             addEditableFields({
               fields: tab.fields,
               path: appendPath(path, tab.name),
+              richTextOnly,
               source: getNamedValue(source, tab.name),
               sourceMap,
             })
@@ -97,6 +148,7 @@ function addEditableFields({
             addEditableFields({
               fields: tab.fields,
               path,
+              richTextOnly,
               source,
               sourceMap,
             })
@@ -104,9 +156,11 @@ function addEditableFields({
         }
         break
       }
-
       case 'text':
       case 'textarea': {
+        if (richTextOnly) {
+          break
+        }
         const value = getNamedValue(source, field.name)
 
         if (typeof value === 'string') {
@@ -121,13 +175,13 @@ function addEditableFields({
 
 /**
  * Builds a source map from Payload fields and a document.
- * Maps nested field paths to their string values for editing.
+ * Maps nested field paths to their plain-text or Lexical values for editing.
  * @param fields - Array of Payload fields to extract values from
  * @param document - The document object to extract values from
- * @returns Record mapping field paths to their string values
+ * @returns Record mapping field paths to their editable values
  */
-export function buildSourceMap(fields: Field[], document: unknown): Record<string, string> {
-  const sourceMap: Record<string, string> = {}
+export function buildSourceMap(fields: Field[], document: unknown): ContentSourceMap {
+  const sourceMap: ContentSourceMap = {}
 
   addEditableFields({
     fields,

@@ -1,7 +1,9 @@
 import type { CollectionSlug, PayloadHandler, ValidationError } from 'payload'
+
 import type { PayloadCMSPatch } from '../types.js'
 
 import { buildPatchedUpdateData, PatchFieldError } from '../utils/payloodcms-patches.js'
+import { buildSourceMap } from '../utils/source-map.js'
 
 type VisualEditorMutationRequest = {
   action: 'publish' | 'save'
@@ -25,15 +27,8 @@ function isVisualEditorMutationRequest(value: unknown): value is VisualEditorMut
   )
 }
 
-function collectionHasDrafts(req: Parameters<PayloadHandler>[0], collectionSlug: CollectionSlug) {
-  const collection = req.payload.config.collections.find((entry) => entry.slug === collectionSlug)
-
-  return Boolean(collection?.versions?.drafts)
-}
-
 export const visualEditorMutationHandler: PayloadHandler = async (req) => {
   const user = req.user ?? (await req.payload.auth({ headers: req.headers, req })).user
-  console.log('visual editor handler')
   if (!user) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
@@ -47,7 +42,7 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
     return Response.json({ error: 'Invalid request body' }, { status: 400 })
   }
 
-  const body = await req.json()
+  const body = await req.json().catch(() => null)
 
   if (!isVisualEditorMutationRequest(body)) {
     return Response.json({ error: 'Invalid visual editor mutation payload' }, { status: 400 })
@@ -58,7 +53,18 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
   }
 
   try {
-    const hasDrafts = collectionHasDrafts(req, body.collection)
+    const collection = req.payload.config.collections.find(
+      (entry) => entry.slug === body.collection,
+    )
+
+    if (!collection?.fields.some((field) => field.type === 'json' && field.name === '_sourceMap')) {
+      return Response.json(
+        { error: 'Collection is not enabled for visual editing' },
+        { status: 400 },
+      )
+    }
+
+    const hasDrafts = Boolean(collection.versions?.drafts)
 
     if (body.action === 'publish' && !hasDrafts) {
       return Response.json(
@@ -72,12 +78,25 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
       collection: body.collection,
       depth: 0,
       draft: hasDrafts,
+      overrideAccess: false,
       req: operationReq,
+      user,
     })) as unknown as Record<string, unknown>
+
+    const sourceMap = buildSourceMap(collection.fields, currentDocument)
+
+    const invalid = body.patches.filter(
+      (patch) => typeof patch?.path !== 'string' || !Object.hasOwn(sourceMap, patch.path),
+    )
+    if (invalid.length) {
+      throw new PatchFieldError(invalid.map((patch) => ({
+        path: typeof patch?.path === 'string' ? patch.path : '',
+        message: 'Patch path does not resolve to an editable field',
+      })))
+    }
 
     const data = buildPatchedUpdateData(currentDocument, body.patches)
 
-    console.log({ data })
     const updateData =
       body.action === 'publish'
         ? {
@@ -92,7 +111,9 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
       data: updateData,
       depth: 0,
       draft: hasDrafts,
+      overrideAccess: false,
       req: operationReq,
+      user,
     })
 
     return Response.json({ doc: updatedDocument })

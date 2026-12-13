@@ -1,6 +1,9 @@
 import type { Annotation, PayloadCMSPatch } from '../types.js'
 
-type JsonLike = { [key: string]: JsonLike } | JsonLike[] | null | string
+import { mergeRichText } from './merge-rich-text.js'
+import { type EditableValue, isRichTextValue } from './rich-text.js'
+
+type JsonLike = { [key: string]: JsonLike } | boolean | JsonLike[] | null | number | string
 
 export type FieldError = { message: string; path: string }
 
@@ -58,7 +61,7 @@ function getValueAtPath(value: JsonLike, path: string): JsonLike | undefined {
   return current
 }
 
-function setValueAtPath(target: JsonLike, path: string, nextValue: string): void {
+function setValueAtPath(target: JsonLike, path: string, nextValue: EditableValue): void {
   const segments = getPathSegments(path)
 
   if (!segments.length) {
@@ -84,7 +87,7 @@ function setValueAtPath(target: JsonLike, path: string, nextValue: string): void
   const lastSegment = segments[segments.length - 1]
 
   if (Array.isArray(current)) {
-    current[Number(lastSegment)] = nextValue
+    current[Number(lastSegment)] = nextValue as JsonLike
     return
   }
 
@@ -92,7 +95,7 @@ function setValueAtPath(target: JsonLike, path: string, nextValue: string): void
     throw new Error(`Cannot set patch at "${path}"`)
   }
 
-  current[lastSegment] = nextValue
+  current[lastSegment] = nextValue as JsonLike
 }
 
 function setNestedValue(target: Record<string, unknown>, path: string, value: unknown): void {
@@ -121,9 +124,20 @@ export function applyPatchesToDocument<T extends Record<string, unknown>>(
   const errors: FieldError[] = []
   for (const patch of patches) {
     const { path, value } = validatePatch(patch)
-    if (typeof value !== 'string') {
+    const current = getValueAtPath(nextDocument as JsonLike, path)
+    if (isRichTextValue(current)) {
+      if (!isRichTextValue(value)) {
+        errors.push({ path, message: 'Expected a Lexical document' })
+        continue
+      }
+      try {
+        setValueAtPath(nextDocument as JsonLike, path, mergeRichText(current, value))
+      } catch (error) {
+        errors.push({ path, message: error instanceof Error ? error.message : 'Invalid rich text' })
+      }
+    } else if (typeof value !== 'string') {
       errors.push({ path, message: `PayloadCMSPatch value for "${path}" must be a string` })
-    } else if (typeof getValueAtPath(nextDocument as JsonLike, path) !== 'string') {
+    } else if (typeof current !== 'string') {
       errors.push({
         path,
         message: `PayloadCMSPatch path "${path}" must resolve to an existing string field`,

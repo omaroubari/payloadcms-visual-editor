@@ -7,13 +7,9 @@ export const FAQs: Block = {
   interfaceName: 'FAQsBlock',
   fields: [
     {
-      name: 'heading',
-      type: 'text',
+      name: 'header',
+      type: 'richText',
       required: true,
-    },
-    {
-      name: 'description',
-      type: 'textarea',
     },
     {
       name: 'items',

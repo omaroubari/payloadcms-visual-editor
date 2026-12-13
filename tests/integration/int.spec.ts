@@ -4,9 +4,12 @@ import config from '@payload-config'
 import { getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
+import type { ContentSourceMap, RichTextValue } from '../../src/index.js'
+
 import { visualEditorMutationHandler } from '../../src/endpoints/visualEditorMutationHandler.js'
 import { createEditableAttrs } from '../../src/index.js'
 import { applyPatchesToDocument } from '../../src/utils/payloodcms-patches.js'
+import { isRichTextValue } from '../../src/utils/rich-text.js'
 import { buildSourceMap } from '../../src/utils/source-map.js'
 
 let payload: Payload
@@ -63,7 +66,11 @@ afterAll(async () => {
 })
 
 describe('Preview source map integration', () => {
-  test('source maps exclude unsupported field types and block-like content', () => {
+  test('source maps exclude unsupported fields and plain strings inside rows', () => {
+    const content = {
+      root: { children: [], direction: null, format: '', indent: 0, type: 'root', version: 1 },
+    }
+
     const sourceMap = buildSourceMap(
       [
         { name: 'title', type: 'text' },
@@ -98,7 +105,7 @@ describe('Preview source map integration', () => {
       ] as never,
       {
         author: 'user-id',
-        content: { root: { children: [] } },
+        content,
         hero: {
           asset: 'media-id',
           heading: 'Nested Hero',
@@ -114,6 +121,7 @@ describe('Preview source map integration', () => {
 
     expect(sourceMap).toEqual({
       'hero.heading': 'Nested Hero',
+      content,
       summary: 'Editable Summary',
       title: 'Editable Title',
     })
@@ -143,7 +151,12 @@ describe('Preview source map integration', () => {
       title: 'Home',
     })
     expect(page?._sourceMap).not.toHaveProperty('hero.type')
-    expect(page?._sourceMap).not.toHaveProperty('layout.0.heading')
+    expect(page?._sourceMap).toMatchObject({
+      'layout.0.header': { root: { type: 'root' } },
+      'layout.0.items.1.richText': { root: { type: 'root' } },
+      'layout.1.header': { root: { type: 'root' } },
+    })
+    expect(Object.keys(page?._sourceMap ?? {})).not.toContain('layout.0.items.0.illustration')
   })
 
   test('non-preview reads omit the source map and unknown paths return no attrs', async () => {
@@ -159,7 +172,7 @@ describe('Preview source map integration', () => {
     })
 
     const page = docs[0]
-    const editable = createEditableAttrs(page?._sourceMap as Record<string, string> | undefined)
+    const editable = createEditableAttrs(page?._sourceMap as ContentSourceMap | undefined)
     const editableWithEmptyValue = createEditableAttrs({ title: '' })
 
     expect(page?._sourceMap).toBeUndefined()
@@ -349,6 +362,16 @@ describe('Visual editor save mutation', () => {
       [{ path: 'title', value: 123 }],
       [{ op: 'replace', path: 'title', value: 'Unsupported operation' }],
       [{ path: 'hero.links', value: 'Unsupported non-string target' }],
+      [{ path: 'hero.type', value: 'none' }],
+      [{ path: 'layout.0.header.root.children.0.children.0.text', value: 'Nested text node' }],
+      [{ path: 'layout.0.header', value: 'Invalid rich-text value' }],
+      [{ path: 'title', value: { root: { children: [], type: 'root', version: 1 } } }],
+      [
+        {
+          path: 'layout.0.header',
+          value: { root: { children: [null], type: 'root', version: 1 } },
+        },
+      ],
     ] as unknown[]) {
       const response = await visualEditorMutationHandler({
         context: { disableRevalidate: true },
@@ -373,6 +396,88 @@ describe('Visual editor save mutation', () => {
     })
 
     expect(draftPage.title).toBe('Home')
+  })
+
+  test('saves and publishes a block heading without dropping its paragraph', async () => {
+    const {
+      docs: [page],
+    } = await payload.find({
+      collection: 'pages',
+      context: { contentSourceMap: true },
+      depth: 0,
+      limit: 1,
+      where: { slug: { equals: 'home' } },
+    })
+    const {
+      docs: [user],
+    } = await payload.find({
+      collection: 'users',
+      limit: 1,
+      where: { email: { equals: 'dev@payloadcms.com' } },
+    })
+
+    const block = page.layout[0]
+    if (block.blockType !== 'content') throw new Error('Expected Content')
+    const original = block.header
+
+    if (!isRichTextValue(original)) {
+      throw new Error('Expected seeded Lexical block header')
+    }
+
+    const attrs = createEditableAttrs(page._sourceMap as ContentSourceMap)('layout.0.header')
+    expect(attrs).toEqual({
+      'data-payload-path': 'layout.0.header',
+      'data-payload-rich-text': JSON.stringify(original),
+    })
+
+    const content: RichTextValue = structuredClone(original)
+    const firstText = content.root.children[0]?.children?.[0]
+
+    if (firstText?.type !== 'text') {
+      throw new Error('Expected a text node at the start of the Lexical block header')
+    }
+
+    firstText.text = 'Launch with updated copy'
+    firstText.format = 3
+
+    const mutate = (action: 'publish' | 'save') =>
+      visualEditorMutationHandler({
+        context: { disableRevalidate: true },
+        headers: new Headers(),
+        json: async () => ({
+          id: page.id,
+          action,
+          collection: 'pages',
+          patches: [{ path: 'layout.0.header', value: content }],
+        }),
+        payload,
+        user,
+      } as never)
+
+    const read = async (draft = false) => {
+      const doc = await payload.findByID({ id: page.id, collection: 'pages', depth: 0, draft })
+      const content = doc.layout[0]
+      if (content.blockType !== 'content') throw new Error('Expected Content')
+      return content.header
+    }
+
+    try {
+      const saved = await mutate('save')
+      expect(saved.status, await saved.text()).toBe(200)
+      expect(await read(true)).toEqual(content)
+      expect(await read()).toEqual(original)
+
+      const published = await mutate('publish')
+      expect(published.status, await published.text()).toBe(200)
+      expect(await read()).toEqual(content)
+    } finally {
+      await payload.update({
+        id: page.id,
+        collection: 'pages',
+        context: { disableRevalidate: true },
+        data: { layout: page.layout },
+      })
+    }
   })
 
   test('save mutation persists title changes directly for non-draft posts', async () => {

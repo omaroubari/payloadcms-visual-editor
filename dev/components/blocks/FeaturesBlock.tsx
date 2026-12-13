@@ -1,4 +1,6 @@
-import type { FeaturesBlock as FeaturesBlockType  } from '@/payload-types'
+import type { EditableBlock } from './RenderBlocks.js'
+import { RichText } from '@/components/RichText'
+import type { FeaturesBlock as FeaturesBlockType } from '@/payload-types'
 
 import { Button } from 'dev/components/ui/button'
 import { Card } from 'dev/components/ui/card'
@@ -135,13 +137,21 @@ const AssistantIllustration = () => {
 }
 
 const renderIllustration = (illustration?: FeaturesBlockType['features'][0]['illustration']) => {
-  if (illustration === 'meeting') {return <MeetingIllustration />}
-  if (illustration === 'codeReview') {return <CodeReviewIllustration />}
+  if (illustration === 'meeting') {
+    return <MeetingIllustration />
+  }
+  if (illustration === 'codeReview') {
+    return <CodeReviewIllustration />
+  }
   return <AssistantIllustration />
 }
 
-export const FeaturesBlock = ({ description, features, heading }: FeaturesBlockType) => {
-  if (!heading || !features?.length) {
+export const FeaturesBlock = ({
+  editable,
+  header,
+  features,
+}: FeaturesBlockType & EditableBlock) => {
+  if (!header || !features?.length) {
     return null
   }
 
@@ -150,10 +160,7 @@ export const FeaturesBlock = ({ description, features, heading }: FeaturesBlockT
       <div className="py-24">
         <div className="mx-auto w-full max-w-5xl px-6">
           <div className="max-w-3xl">
-            <h2 className="text-foreground text-balance text-4xl font-semibold">{heading}</h2>
-            {description ? (
-              <p className="text-muted-foreground mt-4 max-w-2xl text-lg">{description}</p>
-            ) : null}
+            <RichText {...editable('header')} data={header} className="[&_p]:max-w-2xl" />
           </div>
 
           <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

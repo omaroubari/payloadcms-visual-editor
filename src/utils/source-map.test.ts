@@ -33,9 +33,7 @@ describe('buildSourceMap', () => {
     it('extracts text from deeply nested groups', () => {
       const fields: Field[] = [
         createGroupField('level1', [
-          createGroupField('level2', [
-            createGroupField('level3', [createTextField('deepText')]),
-          ]),
+          createGroupField('level2', [createGroupField('level3', [createTextField('deepText')])]),
         ]),
       ]
 
@@ -165,12 +163,16 @@ describe('buildSourceMap', () => {
   })
 
   describe('mixed types', () => {
-    it('only includes text and textarea types', () => {
+    it('includes plain text and only includes rich text with a Lexical value', () => {
+      const lexical = {
+        root: { children: [], direction: null, format: '', indent: 0, type: 'root', version: 1 },
+      }
       const fields: Field[] = [
         createTextField('textField'),
         createTextareaField('textareaField'),
         { type: 'select', name: 'selectField', options: ['a', 'b'] } as Field,
         { type: 'richText', name: 'richTextField' } as Field,
+        createGroupField('group', [{ type: 'richText', name: 'content' }]),
         { type: 'json', name: 'jsonField' } as Field,
         { type: 'relationship', name: 'relationshipField' } as Field,
         { type: 'upload', name: 'uploadField' } as Field,
@@ -183,7 +185,8 @@ describe('buildSourceMap', () => {
         textareaField: 'textarea value',
         selectField: 'a',
         richTextField: [{ children: [{ text: 'rich' }] }],
-        jsonField: { key: 'value' },
+        group: { content: lexical },
+        jsonField: lexical,
         relationshipField: 'rel-id',
         uploadField: 'file-id',
         arrayField: [],
@@ -192,9 +195,11 @@ describe('buildSourceMap', () => {
 
       const result = buildSourceMap(fields, document)
 
-      expect(Object.keys(result)).toHaveLength(2)
-      expect(result['textField']).toBe('text value')
-      expect(result['textareaField']).toBe('textarea value')
+      expect(result).toEqual({
+        'group.content': lexical,
+        textField: 'text value',
+        textareaField: 'textarea value',
+      })
     })
   })
 
@@ -260,9 +265,7 @@ describe('buildSourceMap', () => {
     })
 
     it('handles dots in nested group names', () => {
-      const fields: Field[] = [
-        createGroupField('group.name', [createTextField('inner')]),
-      ]
+      const fields: Field[] = [createGroupField('group.name', [createTextField('inner')])]
 
       const result = buildSourceMap(fields, {
         'group.name': { inner: 'nested dot value' },

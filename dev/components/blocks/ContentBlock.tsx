@@ -1,10 +1,11 @@
+import type { EditableBlock } from './RenderBlocks.js'
+import { RichText } from '@/components/RichText'
 import type { ContentSectionBlock } from '@/payload-types'
 
 import { Button } from 'dev/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from 'dev/components/ui/toggle-group'
 import { cn } from 'dev/lib/utils'
 import { Bold, Calendar1, Ellipsis, Italic, Strikethrough, Underline } from 'lucide-react'
-
 
 const ScheduleIllustration = ({ className }: { className?: string }) => {
   return (
@@ -67,8 +68,13 @@ const CodeIllustration = ({ className }: { className?: string }) => {
   )
 }
 
-export const ContentBlock = ({ description, eyebrow, heading, items }: ContentSectionBlock) => {
-  if (!heading || !items?.length) {
+export const ContentBlock = ({
+  editable,
+  header,
+  eyebrow,
+  items,
+}: ContentSectionBlock & EditableBlock) => {
+  if (!header || !items?.length) {
     return null
   }
 
@@ -78,10 +84,7 @@ export const ContentBlock = ({ description, eyebrow, heading, items }: ContentSe
         <div className="mx-auto w-full max-w-5xl px-6">
           <div>
             {eyebrow ? <span className="text-primary">{eyebrow}</span> : null}
-            <h2 className="text-foreground mt-4 text-4xl font-semibold">{heading}</h2>
-            {description ? (
-              <p className="text-muted-foreground mb-12 mt-4 text-lg">{description}</p>
-            ) : null}
+            <RichText {...editable('header')} data={header} className="mb-12 mt-4" />
           </div>
 
           <div className="border-foreground/5 space-y-6 [--color-border:color-mix(in_oklab,var(--color-foreground)10%,transparent)] sm:space-y-0 sm:divide-y">
@@ -90,7 +93,7 @@ export const ContentBlock = ({ description, eyebrow, heading, items }: ContentSe
                 item.illustration === 'schedule' ? ScheduleIllustration : CodeIllustration
 
               return (
-                <div className="grid sm:grid-cols-5" key={`${item.title ?? 'item'}-${index}`}>
+                <div className="grid sm:grid-cols-5" key={item.id ?? index}>
                   <div
                     className={cn(
                       'flex items-center justify-center sm:col-span-2',
@@ -106,12 +109,7 @@ export const ContentBlock = ({ description, eyebrow, heading, items }: ContentSe
                       index % 2 === 1 && 'sm:pt-12',
                     )}
                   >
-                    {item.title ? (
-                      <h3 className="text-foreground text-xl font-semibold">{item.title}</h3>
-                    ) : null}
-                    {item.description ? (
-                      <p className="text-muted-foreground mt-4 text-lg">{item.description}</p>
-                    ) : null}
+                    <RichText {...editable(`items.${index}.richText`)} data={item.richText} />
                   </div>
                 </div>
               )

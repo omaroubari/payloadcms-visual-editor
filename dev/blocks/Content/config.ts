@@ -1,3 +1,4 @@
+import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import type { Block } from 'payload'
 
 export const Content: Block = {
@@ -9,13 +10,9 @@ export const Content: Block = {
       type: 'text',
     },
     {
-      name: 'heading',
-      type: 'text',
+      name: 'header',
+      type: 'richText',
       required: true,
-    },
-    {
-      name: 'description',
-      type: 'textarea',
     },
     {
       name: 'items',
@@ -25,13 +22,21 @@ export const Content: Block = {
       },
       fields: [
         {
-          name: 'title',
-          type: 'text',
-          required: true,
-        },
-        {
-          name: 'description',
-          type: 'textarea',
+          name: 'richText',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: ({ defaultFeatures }) => [
+              ...defaultFeatures,
+              BlocksFeature({
+                blocks: [
+                  {
+                    slug: 'callout',
+                    fields: [{ name: 'message', type: 'text', required: true }],
+                  },
+                ],
+              }),
+            ],
+          }),
           required: true,
         },
         {

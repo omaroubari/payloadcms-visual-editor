@@ -112,6 +112,9 @@ export function isSameAnnotationElement(
   left: Pick<Annotation, 'elementPath' | 'fullPath' | 'payloadCMS'>,
   right: Pick<Annotation, 'elementPath' | 'fullPath' | 'payloadCMS'>,
 ) {
+  if (left.payloadCMS && typeof left.payloadCMS.value !== 'string') {
+    return left.payloadCMS.path === right.payloadCMS?.path
+  }
   if (left.fullPath && right.fullPath) {
     return left.fullPath === right.fullPath
   }

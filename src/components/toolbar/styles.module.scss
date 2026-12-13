@@ -125,14 +125,24 @@
 // Toolbar
 // =============================================================================
 
+.editorRoot {
+  --content-edit-accent: #ffbc53;
+  --content-edit-accent-ink: #39250c;
+  --content-edit-selected: #513a20;
+  --content-edit-icon: var(--content-edit-accent);
+
+  &[data-theme='light'] {
+    --content-edit-selected: #ffedc4;
+    --content-edit-icon: #8a4b00;
+  }
+}
+
 .toolbar {
   --toolbar-height: 44px;
   --toolbar-control-size: 34px;
   --toolbar-padding: calc((var(--toolbar-height) - var(--toolbar-control-size)) / 2);
   --toolbar-resize-duration: 240ms;
   --toolbar-resize: var(--toolbar-resize-duration) cubic-bezier(0.19, 1, 0.22, 1);
-  --content-edit-accent: #ffbc53;
-  --content-edit-accent-ink: #39250c;
   position: fixed;
   bottom: 1.25rem;
   right: 1.25rem;
@@ -363,8 +373,8 @@
 
   &[data-content-edit],
   &.actionButton[aria-busy='true'] {
-    color: var(--content-edit-accent);
-    background-color: #513a20;
+    color: var(--content-edit-icon);
+    background-color: var(--content-edit-selected);
   }
 
   &[data-error='true'] {
@@ -861,8 +871,8 @@
 
     &[data-content-edit],
     &.actionButton[aria-busy='true'] {
-      color: #8a4b00;
-      background-color: #ffedc4;
+      color: var(--content-edit-icon);
+      background-color: var(--content-edit-selected);
     }
 
     &[data-error='true'] {

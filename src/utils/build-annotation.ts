@@ -1,13 +1,18 @@
 import type { Annotation, PendingAnnotation } from '../types.js'
 
-export function buildAnnotation(pendingAnnotation: PendingAnnotation, comment: string): Annotation {
+import { annotationLabel, type EditableValue } from './rich-text.js'
+
+export function buildAnnotation(
+  pendingAnnotation: PendingAnnotation,
+  value: EditableValue,
+): Annotation {
   const now = Date.now()
 
   return {
     id: now.toString(),
     accessibility: pendingAnnotation.accessibility,
     boundingBox: pendingAnnotation.boundingBox,
-    comment,
+    comment: annotationLabel(value),
     computedStyles: pendingAnnotation.computedStyles,
     cssClasses: pendingAnnotation.cssClasses,
     element: pendingAnnotation.element,
@@ -19,7 +24,7 @@ export function buildAnnotation(pendingAnnotation: PendingAnnotation, comment: s
     nearbyElements: pendingAnnotation.nearbyElements,
     nearbyText: pendingAnnotation.nearbyText,
     ...(pendingAnnotation.payloadCMS
-      ? { payloadCMS: { path: pendingAnnotation.payloadCMS.path, value: comment } }
+      ? { payloadCMS: { path: pendingAnnotation.payloadCMS.path, value } }
       : {}),
     reactComponents: pendingAnnotation.reactComponents,
     selectedText: pendingAnnotation.selectedText,
