@@ -21,9 +21,10 @@ if (!process.env.ROOT_DIR) {
 }
 
 const databaseURL =
-  process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith('postgres')
+  process.env.PAYLOAD_TEST_DB ||
+  (process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith('postgres')
     ? process.env.DATABASE_URL
-    : `file:${path.resolve(dirname, 'payload.db')}`
+    : `file:${path.resolve(dirname, 'payload.db')}`)
 
 export default buildConfig({
   admin: {

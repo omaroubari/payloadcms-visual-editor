@@ -68,7 +68,9 @@ describe('storage', () => {
   })
 
   describe('expiry cutoff', () => {
-    it('filters out annotations older than 7 days', () => {
+    it('filters out annotations older than 7 days', ({ onTestFinished }) => {
+      vi.useFakeTimers()
+      onTestFinished(() => { vi.useRealTimers() })
       const pathname = '/test-page'
       const now = Date.now()
       const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import packageInfo from '../../package.json' with { type: 'json' }
 import {
   editValuePlaceholder,
   enterHomePreview,
@@ -8,6 +9,16 @@ import {
   stageFieldEdit,
   toolbarSelector,
 } from './helpers/visual-editor'
+
+test('toolbar settings show the package version', async ({ page }) => {
+  await login(page)
+  await enterHomePreview(page)
+  await openToolbar(page)
+  await page.locator(toolbarSelector).locator('#settings button').click()
+
+  const panel = page.locator('[data-agentation-settings-panel]')
+  await expect(panel.getByText(`v${packageInfo.version}`, { exact: true })).toBeVisible()
+})
 
 test.describe('Editable field identification', () => {
   test('identifies editable hero fields in authenticated preview', async ({ page }) => {
