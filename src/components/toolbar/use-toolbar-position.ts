@@ -14,6 +14,7 @@ export function useToolbarPosition({
   const toolbarRef = useRef<HTMLDivElement>(null)
   const controlsRef = useRef<HTMLDivElement>(null)
   const [controlsWidth, setControlsWidth] = useState(0)
+  const [failureWidth, setFailureWidth] = useState(0)
   const [toolbarPosition, setToolbarPosition] = useState<{
     rightEdge: number
     y: number
@@ -65,7 +66,18 @@ export function useToolbarPosition({
       return
     }
 
-    const measure = () => setControlsWidth(parseFloat(getComputedStyle(controls).width))
+    // The pill and the clipped suffix share one target width. Exclude the
+    // animated part so intermediate frames never retarget the pill transition.
+    const measure = () => {
+      const suffixes = controls.querySelectorAll<HTMLElement>('[data-failure-suffix]')
+      let width = parseFloat(getComputedStyle(controls).width)
+      for (const suffix of suffixes) {
+        width -= parseFloat(getComputedStyle(suffix).width)
+      }
+      // Ignore rounding noise from subtracting fractional CSS pixel values.
+      setControlsWidth((previous) => (Math.abs(width - previous) < 0.01 ? previous : width))
+      setFailureWidth(suffixes[0]?.scrollWidth ?? 0)
+    }
     const observer = new ResizeObserver(measure)
     measure()
     observer.observe(controls)
@@ -146,6 +158,7 @@ export function useToolbarPosition({
   return {
     controlsRef,
     controlsWidth,
+    failureWidth,
     handleToolbarMouseDown,
     isDraggingToolbar,
     justFinishedToolbarDragRef,

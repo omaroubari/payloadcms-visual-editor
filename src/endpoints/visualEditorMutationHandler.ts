@@ -1,7 +1,7 @@
-import type { CollectionSlug, PayloadHandler } from 'payload'
+import type { CollectionSlug, PayloadHandler, ValidationError } from 'payload'
 import type { PayloadCMSPatch } from '../types.js'
 
-import { buildPatchedUpdateData } from '../utils/payloodcms-patches.js'
+import { buildPatchedUpdateData, PatchFieldError } from '../utils/payloodcms-patches.js'
 
 type VisualEditorMutationRequest = {
   action: 'publish' | 'save'
@@ -97,6 +97,23 @@ export const visualEditorMutationHandler: PayloadHandler = async (req) => {
 
     return Response.json({ doc: updatedDocument })
   } catch (error) {
+    // This module is also bundled by frontend imports of the plugin entry point.
+    // Keep Payload server code out of that bundle.
+    const errors = (error as ValidationError | null)?.data?.errors
+    const fieldErrors =
+      error instanceof PatchFieldError
+        ? error.errors
+        : Array.isArray(errors)
+          ? errors
+              .filter(({ path }) => body.patches.some((patch) => patch.path === path))
+              .map(({ path, message }) => ({ path, message }))
+          : []
+
+    if (fieldErrors.length) {
+      const { message, path } = fieldErrors[0]
+      return Response.json({ error: message, path, fieldErrors }, { status: 400 })
+    }
+
     const message =
       error instanceof Error ? error.message : 'Unable to apply visual editor mutation'
 

@@ -11,6 +11,7 @@ type MarkerClickBehavior = 'delete' | 'edit'
 
 type AnnotationMarkerProps = {
   annotation: Annotation
+  error?: string
   globalIndex: number
   isAnimated: boolean
   isClearing: boolean
@@ -32,6 +33,7 @@ type AnnotationMarkerProps = {
 
 export function AnnotationMarker({
   annotation,
+  error,
   globalIndex,
   isAnimated,
   isClearing,
@@ -71,6 +73,7 @@ export function AnnotationMarker({
     <div
       className={`${styles.marker} ${isMulti ? styles.multiSelect : ''} ${animClass} ${showDeleteHover ? styles.hovered : ''}`}
       data-annotation-marker
+      data-error={error ? true : undefined}
       onClick={(e) => {
         e.stopPropagation()
         if (!isExiting) {
@@ -94,7 +97,11 @@ export function AnnotationMarker({
       onMouseLeave={onHoverLeave}
       style={{
         animationDelay,
-        backgroundColor: showDeleteHover ? undefined : markerColor,
+        backgroundColor: error
+          ? 'var(--agentation-color-red)'
+          : showDeleteHover
+            ? undefined
+            : markerColor,
         left: `${annotation.x}%`,
         top: annotation.y,
       }}
@@ -122,7 +129,7 @@ export function AnnotationMarker({
             {annotation.selectedText &&
               ` "${annotation.selectedText.slice(0, 30)}${annotation.selectedText.length > 30 ? '...' : ''}"`}
           </span>
-          <span className={styles.markerNote}>{annotation.comment}</span>
+          <span className={styles.markerNote}>{error ?? annotation.comment}</span>
         </div>
       )}
     </div>

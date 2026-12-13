@@ -231,6 +231,20 @@
 // Textarea
 // =============================================================================
 
+.error {
+  margin-top: 8px;
+  max-height: 5em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #ffaba5;
+
+  .light & {
+    color: #ac201b;
+  }
+}
+
 .textarea {
   box-sizing: border-box;
   width: 100%;
