@@ -88,14 +88,14 @@ const payloadVisualEditor =
     }
 
     // config.admin.components.beforeDashboard.push(
-    //   `payload-visual-editor/client#BeforeDashboardClient`,
+    //   `payloadcms-visual-editor/client#BeforeDashboardClient`,
     // )
-    // config.admin.components.beforeDashboard.push(`payload-visual-editor/rsc#BeforeDashboardServer`)
+    // config.admin.components.beforeDashboard.push(`payloadcms-visual-editor/rsc#BeforeDashboardServer`)
 
     config.endpoints.push({
       handler: visualEditorMutationHandler,
       method: 'post',
-      path: '/payload-visual-editor',
+      path: '/payloadcms-visual-editor',
     })
 
     return config

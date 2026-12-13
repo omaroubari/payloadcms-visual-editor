@@ -9,7 +9,7 @@ const previewURL = `/next/preview?path=%2Fhome&previewSecret=${previewSecret}`
 const nonDraftPreviewURL = `/next/preview?path=%2Fposts%2Fnon-draft-post&previewSecret=${previewSecret}`
 
 async function enterPreview(page: Page, url: string, path: RegExp) {
-  const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+  const visualEditorReady = page.locator('[data-payloadcms-visual-editor-ready="true"]')
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     await page.goto(url, {
@@ -33,7 +33,7 @@ test('edits draft and non-draft preview documents', async ({ page }) => {
   page.setDefaultNavigationTimeout(60_000)
   page.setDefaultTimeout(60_000)
 
-  const visualEditorReady = page.locator('[data-payload-visual-editor-ready="true"]')
+  const visualEditorReady = page.locator('[data-payloadcms-visual-editor-ready="true"]')
 
   await page.goto('/home', { timeout: 60_000 })
   await expect(page.locator('[data-payload-path="title"]')).toHaveCount(0)

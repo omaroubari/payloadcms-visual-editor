@@ -5,8 +5,8 @@ import { RenderBlocks } from 'dev/components/blocks/RenderBlocks.js'
 import { RenderHero } from 'dev/heros/RenderHero'
 import { draftMode } from 'next/headers'
 import { getPayload } from 'payload'
-import { createEditableAttrs } from 'payload-visual-editor'
-import { VisualEditorToolbar } from 'payload-visual-editor/client'
+import { createEditableAttrs } from 'payloadcms-visual-editor'
+import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
 
 type Args = {
   params: Promise<{

@@ -47,7 +47,7 @@ Payload Query (context: { contentSourceMap: true })
   → VisualEditorToolbar reads data-payload-path attributes
   → Click-to-edit creates PendingAnnotation with payloadCMS.path
   → buildAnnotation finalizes the annotation
-  → Save/Publish sends patches to POST /api/payload-visual-editor
+  → Save/Publish sends patches to POST /api/payloadcms-visual-editor
 ```
 
 ## Test Structure

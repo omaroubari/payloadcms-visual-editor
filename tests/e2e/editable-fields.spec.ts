@@ -84,10 +84,10 @@ test.describe('Editable field identification', () => {
     await popup.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(popup).toHaveCount(0)
 
-    await page.route('**/api/payload-visual-editor', (route) =>
+    await page.route('**/api/payloadcms-visual-editor', (route) =>
       route.fulfill({ json: { ok: true } }),
     )
-    const submitted = page.waitForRequest('**/api/payload-visual-editor')
+    const submitted = page.waitForRequest('**/api/payloadcms-visual-editor')
     const reload = page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
     await publish.click()
     expect((await submitted).postDataJSON()).toMatchObject({

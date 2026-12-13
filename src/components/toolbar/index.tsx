@@ -1152,7 +1152,7 @@ export function VisualEditorToolbar({
       let failures: FieldError[] = []
       let reason = 'Check your connection and try again.'
       try {
-        const response = await fetch(`/api/payload-visual-editor`, {
+        const response = await fetch(`/api/payloadcms-visual-editor`, {
           body: JSON.stringify({
             id: documentInfo.id,
             action: requestAction,

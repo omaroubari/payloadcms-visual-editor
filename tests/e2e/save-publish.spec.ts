@@ -12,7 +12,7 @@ import {
   toolbarSelector,
 } from './helpers/visual-editor'
 
-const mutationPath = '/api/payload-visual-editor'
+const mutationPath = '/api/payloadcms-visual-editor'
 
 async function getHomeDocumentId(page: Page) {
   const response = await page.request.get('/api/pages', {
