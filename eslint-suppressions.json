@@ -42,11 +42,6 @@
       "count": 1
     }
   },
-  "dev/blocks/CallToAction/Component.tsx": {
-    "perfectionist/sort-imports": {
-      "count": 2
-    }
-  },
   "dev/blocks/CallToAction/config.ts": {
     "perfectionist/sort-objects": {
       "count": 1
@@ -73,11 +68,6 @@
   "dev/blocks/Code/config.ts": {
     "perfectionist/sort-objects": {
       "count": 1
-    }
-  },
-  "dev/blocks/Content/Component.tsx": {
-    "perfectionist/sort-imports": {
-      "count": 2
     }
   },
   "dev/blocks/FAQs/config.ts": {
@@ -150,20 +140,6 @@
     }
   },
   "dev/blocks/Form/config.ts": {
-    "perfectionist/sort-objects": {
-      "count": 1
-    }
-  },
-  "dev/blocks/MediaBlock/Component.tsx": {
-    "perfectionist/sort-imports": {
-      "count": 2
-    },
-    "perfectionist/sort-intersection-types": {
-      "count": 1
-    },
-    "perfectionist/sort-object-types": {
-      "count": 1
-    },
     "perfectionist/sort-objects": {
       "count": 1
     }
