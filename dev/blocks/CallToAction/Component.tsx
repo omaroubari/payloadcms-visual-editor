@@ -1,7 +1,7 @@
 import type { CallToActionSectionBlock } from '@/payload-types.js'
 
-import { CMSLink } from '@/components/CMSLink'
-import { RichText } from '@/components/RichText'
+import { CMSLink } from '@/components/cms-link'
+import { RichText } from '@/components/rich-text'
 
 import type { EditableBlock } from '../RenderBlocks.js'
 

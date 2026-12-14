@@ -1,4 +1,4 @@
-import { CMSLink } from '@/components/CMSLink'
+import { CMSLink } from '@/components/cms-link'
 import { HeroHeader } from 'dev/components/header'
 import { Sparkle } from 'lucide-react'
 import { createEditableAttrs, type EditableValue } from 'payloadcms-visual-editor'

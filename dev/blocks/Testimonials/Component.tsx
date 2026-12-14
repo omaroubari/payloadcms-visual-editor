@@ -1,6 +1,6 @@
 import type { TestimonialsBlock as TestimonialsBlockType } from '@/payload-types'
 
-import { RichText } from '@/components/RichText'
+import { RichText } from '@/components/rich-text'
 import { Avatar, AvatarFallback, AvatarImage } from 'dev/components/ui/avatar'
 import { cn } from 'dev/lib/utils'
 import { Star } from 'lucide-react'

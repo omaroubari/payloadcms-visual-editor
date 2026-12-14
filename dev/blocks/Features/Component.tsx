@@ -1,6 +1,6 @@
 import type { FeaturesBlock as FeaturesBlockType } from '@/payload-types'
 
-import { RichText } from '@/components/RichText'
+import { RichText } from '@/components/rich-text'
 import { Button } from 'dev/components/ui/button'
 import { Card } from 'dev/components/ui/card'
 import { cn } from 'dev/lib/utils'
