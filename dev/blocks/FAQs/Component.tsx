@@ -9,7 +9,7 @@ import {
   AccordionTrigger,
 } from 'dev/components/ui/accordion'
 
-import type { EditableBlock } from './RenderBlocks.js'
+import type { EditableBlock } from '../RenderBlocks.js'
 
 export const FAQsBlock = ({
   editable,

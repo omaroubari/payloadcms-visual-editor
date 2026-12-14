@@ -3,7 +3,7 @@ import type { CallToActionSectionBlock } from '@/payload-types.js'
 import { CMSLink } from '@/components/CMSLink'
 import { RichText } from '@/components/RichText'
 
-import type { EditableBlock } from './RenderBlocks.js'
+import type { EditableBlock } from '../RenderBlocks.js'
 
 export const CTABlock = ({ editable, header, links }: CallToActionSectionBlock & EditableBlock) => {
   if (!header && !links?.length) {

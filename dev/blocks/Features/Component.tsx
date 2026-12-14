@@ -15,7 +15,7 @@ import {
   Target,
 } from 'lucide-react'
 
-import type { EditableBlock } from './RenderBlocks.js'
+import type { EditableBlock } from '../RenderBlocks.js'
 
 const iconMap = {
   calendarCheck: CalendarCheck,

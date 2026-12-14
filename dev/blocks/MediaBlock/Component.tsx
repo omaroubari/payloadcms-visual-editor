@@ -1,6 +1,6 @@
 import type { MediaSectionBlock as MediaSectionBlockType } from '@/payload-types'
 
-import type { EditableBlock } from './RenderBlocks.js'
+import type { EditableBlock } from '../RenderBlocks.js'
 
 const getImageURL = (media?: MediaSectionBlockType['media']) => {
   if (!media || typeof media !== 'object') {

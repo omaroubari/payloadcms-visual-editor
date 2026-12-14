@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from 'dev/components/ui/avatar'
 import { cn } from 'dev/lib/utils'
 import { Star } from 'lucide-react'
 
-import type { EditableBlock } from './RenderBlocks.js'
+import type { EditableBlock } from '../RenderBlocks.js'
 
 export const TestimonialsBlock = ({
   editable,
