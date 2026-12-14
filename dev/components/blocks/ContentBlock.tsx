@@ -84,7 +84,11 @@ export const ContentBlock = ({
       <div className="bg-muted/50 py-24">
         <div className="mx-auto w-full max-w-5xl px-6">
           <div>
-            {eyebrow ? <span className="text-primary">{eyebrow}</span> : null}
+            {eyebrow ? (
+              <span {...editable('eyebrow')} className="text-primary">
+                {eyebrow}
+              </span>
+            ) : null}
             <RichText {...editable('header')} className="mb-12 mt-4" data={header} />
           </div>
 

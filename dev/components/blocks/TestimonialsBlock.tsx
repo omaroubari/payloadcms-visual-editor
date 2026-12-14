@@ -43,7 +43,9 @@ export const TestimonialsBlock = ({
                   </div>
 
                   {testimonial.content ? (
-                    <p className="text-foreground my-4">{testimonial.content}</p>
+                    <p {...editable(`items.${index}.content`)} className="text-foreground my-4">
+                      {testimonial.content}
+                    </p>
                   ) : null}
 
                   <div className="flex items-center gap-2">
@@ -51,11 +53,21 @@ export const TestimonialsBlock = ({
                       <AvatarImage alt={name} src={testimonial.avatarUrl ?? undefined} />
                       <AvatarFallback>{name.charAt(0)}</AvatarFallback>
                     </Avatar>
-                    <div className="text-foreground text-sm font-medium">{name}</div>
+                    <div
+                      {...editable(`items.${index}.name`)}
+                      className="text-foreground text-sm font-medium"
+                    >
+                      {name}
+                    </div>
                     {testimonial.role ? (
                       <>
                         <span aria-hidden className="bg-foreground/25 size-1 rounded-full" />
-                        <span className="text-muted-foreground text-sm">{testimonial.role}</span>
+                        <span
+                          {...editable(`items.${index}.role`)}
+                          className="text-muted-foreground text-sm"
+                        >
+                          {testimonial.role}
+                        </span>
                       </>
                     ) : null}
                   </div>

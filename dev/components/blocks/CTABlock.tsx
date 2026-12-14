@@ -23,7 +23,12 @@ export const CTABlock = ({ editable, header, links }: CallToActionSectionBlock &
             {links?.length ? (
               <div className="flex flex-wrap justify-center gap-3">
                 {links.map(({ link }, index) => (
-                  <CMSLink key={index} {...link} size="lg" />
+                  <CMSLink
+                    key={index}
+                    {...link}
+                    labelAttrs={editable(`links.${index}.link.label`)}
+                    size="lg"
+                  />
                 ))}
               </div>
             ) : null}

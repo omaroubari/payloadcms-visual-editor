@@ -67,7 +67,7 @@ afterAll(async () => {
 })
 
 describe('Preview source map integration', () => {
-  test('source maps exclude unsupported fields and plain strings inside rows', () => {
+  test('source maps include text inside rows and exclude unsupported fields', () => {
     const content = {
       root: { type: 'root', children: [], direction: null, format: '', indent: 0, version: 1 },
     }
@@ -123,6 +123,8 @@ describe('Preview source map integration', () => {
     expect(sourceMap).toEqual({
       content,
       'hero.heading': 'Nested Hero',
+      'items.0.label': 'Array Label',
+      'layout.0.heading': 'Block Heading',
       summary: 'Editable Summary',
       title: 'Editable Title',
     })
@@ -429,7 +431,7 @@ describe('Visual editor save mutation', () => {
     expect(draft.title).toBe(page.title)
   })
 
-  test('saves and publishes a block heading without dropping its paragraph', async () => {
+  test('saves and publishes block and array edits while preserving surrounding content', async () => {
     const {
       docs: [page],
     } = await payload.find({
@@ -473,6 +475,16 @@ describe('Visual editor save mutation', () => {
     firstText.text = 'Launch with updated copy'
     firstText.format = 3
 
+    const expected = structuredClone(page.layout)
+    const intro = expected[0]
+    const features = expected[1]
+    if (intro.blockType !== 'content' || features.blockType !== 'features') {
+      throw new Error('Expected seeded Content and Features blocks')
+    }
+    intro.eyebrow = 'Editor preview'
+    features.features[1].title = 'Review code'
+    features.features[1].description = 'Check the changes before merging.'
+
     const mutate = (action: 'publish' | 'save') =>
       visualEditorMutationHandler({
         context: { disableRevalidate: true },
@@ -482,7 +494,12 @@ describe('Visual editor save mutation', () => {
             id: page.id,
             action,
             collection: 'pages',
-            patches: [{ path: 'layout.0.header', value: content }],
+            patches: [
+              { path: 'layout.0.header', value: content },
+              { path: 'layout.0.eyebrow', value: intro.eyebrow },
+              { path: 'layout.1.features.1.title', value: features.features[1].title },
+              { path: 'layout.1.features.1.description', value: features.features[1].description },
+            ],
           }),
         payload,
         user,
@@ -490,22 +507,19 @@ describe('Visual editor save mutation', () => {
 
     const read = async (draft = false) => {
       const doc = await payload.findByID({ id: page.id, collection: 'pages', depth: 0, draft })
-      const content = doc.layout[0]
-      if (content.blockType !== 'content') {
-        throw new Error('Expected Content')
-      }
-      return content.header
+      return doc.layout
     }
 
+    const updated = [{ ...intro, header: content }, ...expected.slice(1)]
     try {
       const saved = await mutate('save')
       expect(saved.status, await saved.text()).toBe(200)
-      expect(await read(true)).toEqual(content)
-      expect(await read()).toEqual(original)
+      expect(await read(true)).toEqual(updated)
+      expect(await read()).toEqual(page.layout)
 
       const published = await mutate('publish')
       expect(published.status, await published.text()).toBe(200)
-      expect(await read()).toEqual(content)
+      expect(await read()).toEqual(updated)
     } finally {
       await payload.update({
         id: page.id,

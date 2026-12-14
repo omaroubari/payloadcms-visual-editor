@@ -54,7 +54,7 @@ describe('buildEditableFieldMap', () => {
     })
   })
 
-  it('uses the matching block schema and keeps nested row editing limited to rich text', () => {
+  it('uses the matching block schema and maps nested fields by row index', () => {
     const fields: Field[] = [
       {
         name: 'layout',
@@ -78,14 +78,18 @@ describe('buildEditableFieldMap', () => {
       layout: [
         { blockType: 'banner', body: lexical },
         { blockType: 'unknown', items: [{ body: lexical }] },
-        { blockType: 'content', items: [null, { body: lexical, label: 'Keep hidden' }] },
+        { blockType: 'content', items: [null, { body: lexical, label: 'Editable' }] },
       ],
     }
 
     expect(buildEditableFieldMap(fields, document)).toEqual({
       'layout.2.items.1.body': { type: 'richText', value: lexical },
+      'layout.2.items.1.label': { type: 'text', value: 'Editable' },
     })
-    expect(buildSourceMap(fields, document)).toEqual({ 'layout.2.items.1.body': lexical })
+    expect(buildSourceMap(fields, document)).toEqual({
+      'layout.2.items.1.body': lexical,
+      'layout.2.items.1.label': 'Editable',
+    })
   })
 
   it('ignores inherited document fields and has no inherited paths', () => {

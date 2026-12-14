@@ -64,13 +64,11 @@ function addEditableFields({
   fieldMap,
   fields,
   path,
-  richTextOnly = false,
   source,
 }: {
   fieldMap: EditableFieldMap
   fields: Field[]
   path: string
-  richTextOnly?: boolean
   source: unknown
 }): void {
   for (const field of fields) {
@@ -98,7 +96,6 @@ function addEditableFields({
             fieldMap,
             fields: rowFields,
             path: appendPath(path, `${field.name}.${index}`),
-            richTextOnly: true,
             source: row,
           })
         })
@@ -111,7 +108,6 @@ function addEditableFields({
           fieldMap,
           fields: field.fields,
           path,
-          richTextOnly,
           source,
         })
         break
@@ -125,7 +121,6 @@ function addEditableFields({
           fieldMap,
           fields: field.fields,
           path: nextPath,
-          richTextOnly,
           source: nextSource,
         })
         break
@@ -148,7 +143,6 @@ function addEditableFields({
               fieldMap,
               fields: tab.fields,
               path: appendPath(path, tab.name),
-              richTextOnly,
               source: getNamedValue(source, tab.name),
             })
           } else {
@@ -156,7 +150,6 @@ function addEditableFields({
               fieldMap,
               fields: tab.fields,
               path,
-              richTextOnly,
               source,
             })
           }
@@ -165,9 +158,6 @@ function addEditableFields({
       }
       case 'text':
       case 'textarea': {
-        if (richTextOnly) {
-          break
-        }
         const value = getNamedValue(source, field.name)
 
         if (typeof value === 'string') {
