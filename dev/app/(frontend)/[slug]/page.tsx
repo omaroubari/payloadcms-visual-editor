@@ -1,7 +1,7 @@
 import type { ContentSourceMap } from 'payloadcms-visual-editor'
 
 import configPromise from '@payload-config'
-import { RenderBlocks } from 'dev/components/blocks/RenderBlocks.js'
+import { RenderBlocks } from 'dev/blocks/RenderBlocks.js'
 import { RenderHero } from 'dev/heros/RenderHero'
 import { draftMode } from 'next/headers'
 import { getPayload } from 'payload'

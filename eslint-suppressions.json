@@ -162,7 +162,7 @@
       "count": 1
     }
   },
-  "dev/components/CMSLink.tsx": {
+  "dev/components/cms-link.tsx": {
     "regexp/no-unused-capturing-group": {
       "count": 1
     }

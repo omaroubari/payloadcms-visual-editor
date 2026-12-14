@@ -90,7 +90,7 @@ Without editable attributes, `RichText` uses Payload's standard markup. In previ
 
 ### 3. Customize rendering if needed
 
-You can pass Payload's usual `converters`, `disableIndent`, and `disableTextAlign` props. In Next.js, define function-valued converters inside a shared `'use client'` renderer so they don't cross the server/client boundary. See `dev/components/RichText.tsx`.
+You can pass Payload's usual `converters`, `disableIndent`, and `disableTextAlign` props. In Next.js, define function-valued converters inside a shared `'use client'` renderer so they don't cross the server/client boundary. See `dev/components/rich-text.tsx`.
 
 If you already have a client renderer that takes a Lexical `data` prop, wrap it once. Its existing props are forwarded, and it doesn't have to forward HTML attributes.
 
@@ -115,7 +115,7 @@ Edit link labels inline and custom URLs below the text. Internal link destinatio
 
 Choose **Apply changes** to stage the edit, then **Save** or **Publish** in the toolbar. With live preview enabled, typing, formatting, undo, and redo update the page immediately. Cancel restores the previous staged edit or the original field. Invalid link destinations stay out of the preview.
 
-For text, textarea, and rich text fields in blocks and arrays, include the zero-based row indexes in the field path. The demo uses `layout.0.header` for the first block's header and `layout.0.items.1.richText` for its second Content item. Both render through `dev/components/RichText.tsx`.
+For text, textarea, and rich text fields in blocks and arrays, include the zero-based row indexes in the field path. The demo uses `layout.0.header` for the first block's header and `layout.0.items.1.richText` for its second Content item. Both render through `dev/components/rich-text.tsx`.
 
 If you already have a SQLite demo database from before the block conversion, run `node dev/scripts/migrate-block-rich-text.mjs` with Node 24 before starting the dev server. The script backs up the database and converts the existing block and item copy in both pages and page versions. Fresh demo databases use the new fields automatically.
 

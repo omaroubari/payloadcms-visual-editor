@@ -1,5 +1,9 @@
+import type { FeaturesBlock as FeaturesBlockType } from '@/payload-types'
+
+import { RichText } from '@/components/rich-text'
 import { Button } from 'dev/components/ui/button'
 import { Card } from 'dev/components/ui/card'
+import { cn } from 'dev/lib/utils'
 import {
   ArrowUp,
   CalendarCheck,
@@ -11,88 +15,34 @@ import {
   Target,
 } from 'lucide-react'
 
-const MESCHAC_AVATAR = 'https://avatars.githubusercontent.com/u/47919550?v=4'
-const BERNARD_AVATAR = 'https://avatars.githubusercontent.com/u/31113941?v=4'
-const THEO_AVATAR = 'https://avatars.githubusercontent.com/u/68236786?v=4'
-const GLODIE_AVATAR = 'https://avatars.githubusercontent.com/u/99137927?v=4'
+import type { EditableBlock } from '../RenderBlocks.js'
 
-export default function FeaturesSection() {
-  return (
-    <section>
-      <div className="py-24">
-        <div className="mx-auto w-full max-w-5xl px-6">
-          <div>
-            <h2 className="text-foreground max-w-2xl text-balance text-4xl font-semibold">
-              Empowering developers with AI-driven solutions
-            </h2>
-          </div>
-          <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Card className="overflow-hidden p-6" variant="soft">
-              <Target className="text-primary size-5" />
-              <h3 className="text-foreground mt-5 text-lg font-semibold">AI Code Generation</h3>
-              <p className="text-muted-foreground mt-3 text-balance">
-                Our advanced AI models transform natural language into production-ready code.
-              </p>
-
-              <MeetingIllustration />
-            </Card>
-
-            <Card className="group overflow-hidden px-6 pt-6" variant="soft">
-              <CalendarCheck className="text-primary size-5" />
-              <h3 className="text-foreground mt-5 text-lg font-semibold">
-                Intelligent Code Review
-              </h3>
-              <p className="text-muted-foreground mt-3 text-balance">
-                Our AI analyzes your code for bugs, security issues, and optimization opportunities.
-              </p>
-
-              <CodeReviewIllustration />
-            </Card>
-            <Card className="group overflow-hidden px-6 pt-6" variant="soft">
-              <Sparkles className="text-primary size-5" />
-              <h3 className="text-foreground mt-5 text-lg font-semibold">
-                Contextual AI Assistant
-              </h3>
-              <p className="text-muted-foreground mt-3 text-balance">
-                A personalized AI companion that understands your codebase and helps solve
-                complex...
-              </p>
-
-              <div className="mask-b-from-50 -mx-2 -mt-2 px-2 pt-2">
-                <AIAssistantIllustration />
-              </div>
-            </Card>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
+const iconMap = {
+  calendarCheck: CalendarCheck,
+  sparkles: Sparkles,
+  target: Target,
 }
+
+const AVATARS = [
+  { alt: 'Meschac Irung', src: 'https://avatars.githubusercontent.com/u/47919550?v=4' },
+  { alt: 'Bernard Ngandu', src: 'https://avatars.githubusercontent.com/u/31113941?v=4' },
+  { alt: 'Theo Balick', src: 'https://avatars.githubusercontent.com/u/68236786?v=4' },
+  { alt: 'Glodie Lukose', src: 'https://avatars.githubusercontent.com/u/99137927?v=4' },
+]
 
 const MeetingIllustration = () => {
   return (
     <Card aria-hidden className="mt-9 aspect-video p-4">
-      <div className="relative hidden h-fit">
-        <div className="absolute -left-1.5 bottom-1.5 rounded-md border-t border-red-700 bg-red-500 px-1 py-px text-[10px] font-medium text-white shadow-md shadow-red-500/35">
-          PDF
-        </div>
-        <div className="h-10 w-8 rounded-md border bg-gradient-to-b from-zinc-100 to-zinc-200"></div>
-      </div>
       <div className="mb-0.5 text-sm font-semibold">AI Strategy Meeting</div>
       <div className="mb-4 flex gap-2 text-sm">
         <span className="text-muted-foreground">2:30 - 3:45 PM</span>
       </div>
       <div className="mb-2 flex -space-x-1.5">
         <div className="flex -space-x-1.5">
-          {[
-            { alt: 'Méschac Irung', src: MESCHAC_AVATAR },
-            { alt: 'Bernard Ngandu', src: BERNARD_AVATAR },
-            { alt: 'Théo Balick', src: THEO_AVATAR },
-            { alt: 'Glodie Lukose', src: GLODIE_AVATAR },
-          ].map((avatar, index) => (
+          {AVATARS.map((avatar) => (
             <div
               className="bg-background size-7 rounded-full border p-0.5 shadow shadow-zinc-950/5"
-              key={index}
+              key={avatar.src}
             >
               <img
                 alt={avatar.alt}
@@ -117,22 +67,21 @@ const CodeReviewIllustration = () => {
         <div className="mb-3 flex items-center gap-2">
           <div className="bg-background size-6 rounded-full border p-0.5 shadow shadow-zinc-950/5">
             <img
-              alt="M Irung"
+              alt="Meschac Irung"
               className="aspect-square rounded-full object-cover"
               height="460"
-              src={MESCHAC_AVATAR}
+              src={AVATARS[0]?.src}
               width="460"
             />
           </div>
-          <span className="text-muted-foreground text-sm font-medium">Méschac Irung</span>
-
+          <span className="text-muted-foreground text-sm font-medium">Meschac Irung</span>
           <span className="text-muted-foreground/75 text-xs">2m</span>
         </div>
 
         <div className="ml-8 space-y-2">
-          <div className="bg-foreground/10 h-2 rounded-full"></div>
-          <div className="bg-foreground/10 h-2 w-3/5 rounded-full"></div>
-          <div className="bg-foreground/10 h-2 w-1/2 rounded-full"></div>
+          <div className="bg-foreground/10 h-2 rounded-full" />
+          <div className="bg-foreground/10 h-2 w-3/5 rounded-full" />
+          <div className="bg-foreground/10 h-2 w-1/2 rounded-full" />
         </div>
 
         <Signature className="ml-8 mt-3 size-5" />
@@ -146,7 +95,7 @@ const CodeReviewIllustration = () => {
   )
 }
 
-const AIAssistantIllustration = () => {
+const AssistantIllustration = () => {
   return (
     <Card
       aria-hidden
@@ -185,5 +134,73 @@ const AIAssistantIllustration = () => {
         </div>
       </div>
     </Card>
+  )
+}
+
+const renderIllustration = (illustration?: FeaturesBlockType['features'][0]['illustration']) => {
+  if (illustration === 'meeting') {
+    return <MeetingIllustration />
+  }
+  if (illustration === 'codeReview') {
+    return <CodeReviewIllustration />
+  }
+  return <AssistantIllustration />
+}
+
+export const FeaturesBlock = ({
+  editable,
+  features,
+  header,
+}: EditableBlock & FeaturesBlockType) => {
+  if (!header || !features?.length) {
+    return null
+  }
+
+  return (
+    <section>
+      <div className="py-24">
+        <div className="mx-auto w-full max-w-5xl px-6">
+          <div className="max-w-3xl">
+            <RichText {...editable('header')} className="[&_p]:max-w-2xl" data={header} />
+          </div>
+
+          <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature, index) => {
+              const Icon = iconMap[feature.icon ?? 'sparkles'] ?? Sparkles
+
+              return (
+                <Card
+                  className={cn(
+                    'group overflow-hidden px-6 pt-6',
+                    feature.illustration === 'meeting' && 'p-6',
+                  )}
+                  key={`${feature.title ?? 'feature'}-${index}`}
+                  variant="soft"
+                >
+                  <Icon className="text-primary size-5" />
+                  {feature.title ? (
+                    <h3
+                      {...editable(`features.${index}.title`)}
+                      className="text-foreground mt-5 text-lg font-semibold"
+                    >
+                      {feature.title}
+                    </h3>
+                  ) : null}
+                  {feature.description ? (
+                    <p
+                      {...editable(`features.${index}.description`)}
+                      className="text-muted-foreground mt-3 text-balance"
+                    >
+                      {feature.description}
+                    </p>
+                  ) : null}
+                  {renderIllustration(feature.illustration)}
+                </Card>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }

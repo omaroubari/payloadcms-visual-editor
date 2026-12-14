@@ -1,12 +1,12 @@
 import type { ContentSectionBlock } from '@/payload-types'
 
-import { RichText } from '@/components/RichText'
+import { RichText } from '@/components/rich-text'
 import { Button } from 'dev/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from 'dev/components/ui/toggle-group'
 import { cn } from 'dev/lib/utils'
 import { Bold, Calendar1, Ellipsis, Italic, Strikethrough, Underline } from 'lucide-react'
 
-import type { EditableBlock } from './RenderBlocks.js'
+import type { EditableBlock } from '../RenderBlocks.js'
 
 const ScheduleIllustration = ({ className }: { className?: string }) => {
   return (

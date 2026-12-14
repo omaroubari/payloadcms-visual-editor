@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import React from 'react'
-import RichText from '@/components/RichText'
+import RichText from '@/components/rich-text'
 
 import type { Post } from '@/payload-types'
 

@@ -2,12 +2,12 @@ import type { Page } from '@/payload-types.js'
 
 import { type ContentSourceMap, createEditableAttrs } from 'payloadcms-visual-editor'
 
-import { ContentBlock } from './ContentBlock.js'
-import { CTABlock } from './CTABlock.js'
-import { FAQsBlock } from './FAQsBlock.js'
-import { FeaturesBlock } from './FeaturesBlock.js'
-import { MediaBlock } from './MediaBlock.js'
-import { TestimonialsBlock } from './TestimonialsBlock.js'
+import { CTABlock } from './CallToAction/Component.js'
+import { ContentBlock } from './Content/Component.js'
+import { FAQsBlock } from './FAQs/Component.js'
+import { FeaturesBlock } from './Features/Component.js'
+import { MediaBlock } from './MediaBlock/Component.js'
+import { TestimonialsBlock } from './Testimonials/Component.js'
 
 export type EditableBlock = {
   editable: ReturnType<typeof createEditableAttrs>
