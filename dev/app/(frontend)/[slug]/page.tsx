@@ -1,5 +1,3 @@
-import type { ContentSourceMap } from 'payloadcms-visual-editor'
-
 import configPromise from '@payload-config'
 import { RenderBlocks } from 'dev/blocks/RenderBlocks.js'
 import { RenderHero } from 'dev/heros/RenderHero'
@@ -45,11 +43,8 @@ export default async function Page({ params: paramsPromise }: Args) {
 
   const content = (
     <main className="bg-background min-h-screen">
-      <RenderHero {...page.hero} _sourceMap={page._sourceMap} />
-      <RenderBlocks
-        blocks={page.layout}
-        sourceMap={page._sourceMap as ContentSourceMap | undefined}
-      />
+      <RenderHero {...page.hero} />
+      <RenderBlocks blocks={page.layout} />
     </main>
   )
 

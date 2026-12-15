@@ -5,8 +5,7 @@ import { Button } from 'dev/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from 'dev/components/ui/toggle-group'
 import { cn } from 'dev/lib/utils'
 import { Bold, Calendar1, Ellipsis, Italic, Strikethrough, Underline } from 'lucide-react'
-
-import type { EditableBlock } from '../RenderBlocks.js'
+import { editable } from 'payloadcms-visual-editor'
 
 const ScheduleIllustration = ({ className }: { className?: string }) => {
   return (
@@ -69,12 +68,8 @@ const CodeIllustration = ({ className }: { className?: string }) => {
   )
 }
 
-export const ContentBlock = ({
-  editable,
-  eyebrow,
-  header,
-  items,
-}: ContentSectionBlock & EditableBlock) => {
+export const ContentBlock = (block: ContentSectionBlock) => {
+  const { eyebrow, header, items } = block
   if (!header || !items?.length) {
     return null
   }
@@ -85,11 +80,11 @@ export const ContentBlock = ({
         <div className="mx-auto w-full max-w-5xl px-6">
           <div>
             {eyebrow ? (
-              <span {...editable('eyebrow')} className="text-primary">
+              <span {...editable(block, 'eyebrow')} className="text-primary">
                 {eyebrow}
               </span>
             ) : null}
-            <RichText {...editable('header')} className="mb-12 mt-4" data={header} />
+            <RichText {...editable(block, 'header')} className="mb-12 mt-4" data={header} />
           </div>
 
           <div className="border-foreground/5 space-y-6 [--color-border:color-mix(in_oklab,var(--color-foreground)10%,transparent)] sm:space-y-0 sm:divide-y">
@@ -114,7 +109,7 @@ export const ContentBlock = ({
                       index % 2 === 1 && 'sm:pt-12',
                     )}
                   >
-                    <RichText {...editable(`items.${index}.richText`)} data={item.richText} />
+                    <RichText {...editable(item, 'richText')} data={item.richText} />
                   </div>
                 </div>
               )

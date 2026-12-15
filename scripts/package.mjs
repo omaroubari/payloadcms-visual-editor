@@ -65,9 +65,10 @@ try {
     })
     const root = await import('payloadcms-visual-editor')
     guard.deregister()
-    const { payloadVisualEditor, createEditableAttrs, RichText } = root
+    const { payloadVisualEditor, createEditableAttrs, editable, RichText } = root
     assert.equal(typeof payloadVisualEditor({}), 'function')
     assert.equal(typeof createEditableAttrs, 'function')
+    assert.deepEqual(editable({ title: 'Home' }, 'title'), {})
     assert.equal(typeof RichText, 'function')
     for (const name of ['VisualEditorToolbar', 'withVisualEditing', 'useRichTextPreview']) {
       assert(!(name in root), name + ' should only be exported from /client')
@@ -86,10 +87,10 @@ try {
   writeFileSync(
     join(temp, 'consumer.ts'),
     `
-    import { payloadVisualEditor, createEditableAttrs, RichText, type RichTextProps } from 'payloadcms-visual-editor'
+    import { payloadVisualEditor, createEditableAttrs, editable, RichText, type RichTextProps } from 'payloadcms-visual-editor'
     import { VisualEditorToolbar, withVisualEditing, useRichTextPreview } from 'payloadcms-visual-editor/client'
     const render = (props: RichTextProps) => RichText(props)
-    export { payloadVisualEditor, createEditableAttrs, VisualEditorToolbar, withVisualEditing, useRichTextPreview, render }
+    export { payloadVisualEditor, createEditableAttrs, editable, VisualEditorToolbar, withVisualEditing, useRichTextPreview, render }
   `,
   )
   run(

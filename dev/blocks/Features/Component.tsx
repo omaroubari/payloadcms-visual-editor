@@ -14,8 +14,7 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react'
-
-import type { EditableBlock } from '../RenderBlocks.js'
+import { editable } from 'payloadcms-visual-editor'
 
 const iconMap = {
   calendarCheck: CalendarCheck,
@@ -147,11 +146,8 @@ const renderIllustration = (illustration?: FeaturesBlockType['features'][0]['ill
   return <AssistantIllustration />
 }
 
-export const FeaturesBlock = ({
-  editable,
-  features,
-  header,
-}: EditableBlock & FeaturesBlockType) => {
+export const FeaturesBlock = (block: FeaturesBlockType) => {
+  const { features, header } = block
   if (!header || !features?.length) {
     return null
   }
@@ -161,11 +157,11 @@ export const FeaturesBlock = ({
       <div className="py-24">
         <div className="mx-auto w-full max-w-5xl px-6">
           <div className="max-w-3xl">
-            <RichText {...editable('header')} className="[&_p]:max-w-2xl" data={header} />
+            <RichText {...editable(block, 'header')} className="[&_p]:max-w-2xl" data={header} />
           </div>
 
           <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature, index) => {
+            {features.map((feature) => {
               const Icon = iconMap[feature.icon ?? 'sparkles'] ?? Sparkles
 
               return (
@@ -174,13 +170,13 @@ export const FeaturesBlock = ({
                     'group overflow-hidden px-6 pt-6',
                     feature.illustration === 'meeting' && 'p-6',
                   )}
-                  key={`${feature.title ?? 'feature'}-${index}`}
+                  key={feature.id}
                   variant="soft"
                 >
                   <Icon className="text-primary size-5" />
                   {feature.title ? (
                     <h3
-                      {...editable(`features.${index}.title`)}
+                      {...editable(feature, 'title')}
                       className="text-foreground mt-5 text-lg font-semibold"
                     >
                       {feature.title}
@@ -188,7 +184,7 @@ export const FeaturesBlock = ({
                   ) : null}
                   {feature.description ? (
                     <p
-                      {...editable(`features.${index}.description`)}
+                      {...editable(feature, 'description')}
                       className="text-muted-foreground mt-3 text-balance"
                     >
                       {feature.description}

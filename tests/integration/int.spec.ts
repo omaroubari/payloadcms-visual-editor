@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { ContentSourceMap, RichTextValue } from '../../src/index.js'
 
 import { visualEditorMutationHandler } from '../../src/endpoints/visualEditorMutationHandler.js'
-import { createEditableAttrs } from '../../src/index.js'
+import { createEditableAttrs, editable } from '../../src/index.js'
 import { parsePatches } from '../../src/utils/parse-patches.js'
 import { applyPatchesToDocument } from '../../src/utils/payloadcms-patches.js'
 import { isRichTextValue } from '../../src/utils/rich-text.js'
@@ -148,6 +148,16 @@ describe('Preview source map integration', () => {
     const page = docs[0]
 
     expect(page).toBeDefined()
+    expect(editable(page, 'title')).toEqual({ 'data-payload-path': 'title' })
+    expect(editable(page.hero, 'heading')).toEqual({ 'data-payload-path': 'hero.heading' })
+    expect(editable(page.hero, 'type')).toEqual({})
+    const block = page.layout[1]
+    if (block.blockType !== 'features') {
+      throw new Error('Expected seeded Features block')
+    }
+    expect(editable(block.features[0], 'title')).toEqual({
+      'data-payload-path': 'layout.1.features.0.title',
+    })
     expect(page?._sourceMap).toMatchObject({
       'hero.heading': 'Build 10x Faster with Mist',
       'hero.subheading': 'Craft. Build. Ship modern websites with AI support.',
@@ -175,12 +185,14 @@ describe('Preview source map integration', () => {
     })
 
     const page = docs[0]
-    const editable = createEditableAttrs(page?._sourceMap as ContentSourceMap | undefined)
+    expect(editable(page, 'title')).toEqual({})
+    expect(editable(page.hero, 'heading')).toEqual({})
+    const byPath = createEditableAttrs(page?._sourceMap as ContentSourceMap | undefined)
     const editableWithEmptyValue = createEditableAttrs({ title: '' })
 
     expect(page?._sourceMap).toBeUndefined()
-    expect(editable('title')).toEqual({})
-    expect(editable('does-not-exist')).toEqual({})
+    expect(byPath('title')).toEqual({})
+    expect(byPath('does-not-exist')).toEqual({})
     expect(editableWithEmptyValue('title')).toEqual({ 'data-payload-path': 'title' })
   })
 })
@@ -459,7 +471,10 @@ describe('Visual editor save mutation', () => {
       throw new Error('Expected seeded Lexical block header')
     }
 
-    const attrs = createEditableAttrs(page._sourceMap as ContentSourceMap)('layout.0.header')
+    const attrs = editable(block, 'header')
+    expect(attrs).toEqual(
+      createEditableAttrs(page._sourceMap as ContentSourceMap)('layout.0.header'),
+    )
     expect(attrs).toEqual({
       'data-payload-path': 'layout.0.header',
       'data-payload-rich-text': JSON.stringify(original),
@@ -475,7 +490,13 @@ describe('Visual editor save mutation', () => {
     firstText.text = 'Launch with updated copy'
     firstText.format = 3
 
-    const expected = structuredClone(page.layout)
+    const read = async (draft = false) => {
+      const doc = await payload.findByID({ id: page.id, collection: 'pages', depth: 0, draft })
+      return doc.layout
+    }
+
+    const originalLayout = await read()
+    const expected = structuredClone(originalLayout)
     const intro = expected[0]
     const features = expected[1]
     if (intro.blockType !== 'content' || features.blockType !== 'features') {
@@ -505,17 +526,12 @@ describe('Visual editor save mutation', () => {
         user,
       } as never)
 
-    const read = async (draft = false) => {
-      const doc = await payload.findByID({ id: page.id, collection: 'pages', depth: 0, draft })
-      return doc.layout
-    }
-
     const updated = [{ ...intro, header: content }, ...expected.slice(1)]
     try {
       const saved = await mutate('save')
       expect(saved.status, await saved.text()).toBe(200)
       expect(await read(true)).toEqual(updated)
-      expect(await read()).toEqual(page.layout)
+      expect(await read()).toEqual(originalLayout)
 
       const published = await mutate('publish')
       expect(published.status, await published.text()).toBe(200)
@@ -527,6 +543,7 @@ describe('Visual editor save mutation', () => {
         context: { disableRevalidate: true },
         data: { layout: page.layout },
       })
+      expect(await read()).toEqual(originalLayout)
     }
   })
 

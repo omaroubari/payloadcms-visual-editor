@@ -1,22 +1,7 @@
-import type { CollectionAfterReadHook, CollectionSlug, Config, Field, FieldHook } from 'payload'
+import type { CollectionSlug, Config } from 'payload'
 
 import { visualEditorMutationHandler } from './endpoints/visualEditorMutationHandler.js'
-import { buildSourceMap } from './utils/source-map.js'
-
-const populateSourceMap =
-  (fields: Field[]): FieldHook =>
-  ({ data }) => {
-    if (!data) {
-      return
-    }
-    return buildSourceMap(fields, data)
-  }
-
-const sourceMapContextHandler: CollectionAfterReadHook = ({ context, doc }) => {
-  if (context.contentSourceMap !== true) {
-    return { ...doc, _sourceMap: undefined }
-  }
-}
+import { previewDocument, stripEditingMetadata } from './utils/source-map.js'
 
 export type PayloadVisualEditorConfig = {
   /**
@@ -50,15 +35,21 @@ const payloadVisualEditor =
               hidden: true,
               position: 'sidebar',
             },
-            hooks: {
-              afterRead: [populateSourceMap(sourceMapFields)],
-            },
             virtual: true,
           })
 
           collection.hooks ??= {}
           collection.hooks.afterRead ??= []
-          collection.hooks.afterRead.push(sourceMapContextHandler)
+          // `locale: 'all'` returns locale maps, not an editable preview.
+          collection.hooks.afterRead.push(({ context, doc, req }) =>
+            context.contentSourceMap === true && !pluginOptions.disabled && req.locale !== 'all'
+              ? previewDocument(sourceMapFields, doc)
+              : { ...doc, _sourceMap: undefined },
+          )
+          collection.hooks.beforeValidate ??= []
+          collection.hooks.beforeValidate.unshift(
+            ({ data }) => data && stripEditingMetadata(sourceMapFields, data),
+          )
         }
       }
     }
@@ -99,6 +90,6 @@ const payloadVisualEditor =
 export { payloadVisualEditor }
 export { RichText, type RichTextProps } from './exports/rich-text.js'
 export type { EditableValue } from './types.js'
-export { createEditableAttrs, type EditableAttrs } from './utilities.js'
+export { createEditableAttrs, editable, type EditableAttrs } from './utilities.js'
 export type { RichTextValue } from './utils/rich-text.js'
 export { buildSourceMap, type ContentSourceMap } from './utils/source-map.js'

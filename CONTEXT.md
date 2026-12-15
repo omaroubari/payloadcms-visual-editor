@@ -10,7 +10,7 @@ This is a **Payload CMS plugin** that adds inline visual editing to front-end pa
 A flat `ContentSourceMap` mapping dot-notation Payload field paths to strings for `text` and `textarea`, or Lexical documents for `richText`. Built by `buildSourceMap()` from Payload field definitions and document data.
 
 ### Editable Attributes
-HTML attributes produced by `createEditableAttrs(sourceMap)`. Mapped fields receive `data-payload-path`. Rich text wrappers also receive `data-payload-rich-text` with the serialized Lexical document. Unmapped paths receive no attributes.
+HTML attributes produced by `editable(object, field)` or the path-based `createEditableAttrs(sourceMap)`. Mapped fields receive `data-payload-path`. Rich text wrappers also receive `data-payload-rich-text` with the serialized Lexical document. Unmapped paths receive no attributes.
 
 ### Payload Field Identification
 `identifyPayloadField(element)` — walks up the DOM from a clicked element to find the nearest `[data-payload-path]` attribute, returning `{ name, path }`. Extracted to `src/utils/payload-field-identification.ts`.
@@ -44,9 +44,9 @@ Edits are only available to authenticated users who are in Payload's draft/previ
 
 ```
 Payload Query (context: { contentSourceMap: true })
-  → _sourceMap field populated via afterRead hook
-  → createEditableAttrs(page._sourceMap) returns { 'data-payload-path': path } attrs
-  → Spread on HTML elements: <h1 {...editable('title')}>
+  → afterRead builds _sourceMap and attaches serializable field paths to each preview object
+  → editable(page, 'title') returns { 'data-payload-path': path } attrs
+  → Spread on HTML elements: <h1 {...editable(page, 'title')}>
   → VisualEditorToolbar reads data-payload-path attributes
   → Click-to-edit creates PendingAnnotation with payloadCMS.path
   → buildAnnotation finalizes the annotation

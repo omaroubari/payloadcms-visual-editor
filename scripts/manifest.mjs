@@ -13,6 +13,9 @@ export function verifyManifest(pkg, files) {
       assert(files.includes(target.slice(2)), 'Missing ' + target)
     }
   }
+  for (const doc of ['docs/README.md', 'skills/payloadcms-visual-editing/SKILL.md']) {
+    assert(files.includes(doc), 'Missing ' + doc)
+  }
   for (const file of files) {
     assert(
       !/(^|\/)(__tests__|tests?|specs?)(\/|$)|\.(test|spec)\./i.test(file),
