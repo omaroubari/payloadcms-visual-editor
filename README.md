@@ -49,6 +49,8 @@ Install the package if needed, then read node_modules/payloadcms-visual-editor/d
 If you can't install yet, read https://raw.githubusercontent.com/omaroubari/payloadcms-visual-editor/main/docs/README.md instead.
 ```
 
+**Or install the skill** so your agent picks it up on its own, and you can run `/payloadcms-visual-editing` whenever you add new content. Copy `node_modules/payloadcms-visual-editor/skills/payloadcms-visual-editing` into your project's `.claude/skills/` (or `.agents/skills/`).
+
 To set it up by hand, follow [docs/setup.md](docs/setup.md).
 
 ## Documentation

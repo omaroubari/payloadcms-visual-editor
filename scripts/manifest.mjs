@@ -13,7 +13,7 @@ export function verifyManifest(pkg, files) {
       assert(files.includes(target.slice(2)), 'Missing ' + target)
     }
   }
-  for (const doc of ['docs/README.md']) {
+  for (const doc of ['docs/README.md', 'skills/payloadcms-visual-editing/SKILL.md']) {
     assert(files.includes(doc), 'Missing ' + doc)
   }
   for (const file of files) {
