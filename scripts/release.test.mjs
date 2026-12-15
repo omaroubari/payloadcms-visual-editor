@@ -8,7 +8,7 @@ import { isVersionMerge } from './gate.mjs'
 import { verifyManifest } from './manifest.mjs'
 import { publicationPlan } from './publish.mjs'
 
-test('reject missing targets and leaked test files', () => {
+test('reject missing targets, leaked test files, Sass sources and engines', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
   const files = [
     ...new Set(
@@ -29,6 +29,8 @@ test('reject missing targets and leaked test files', () => {
     )
   }
   assert.throws(() => verifyManifest(pkg, [...files, 'dist/example.test.js.map']), /Test artifact/)
+  assert.throws(() => verifyManifest(pkg, [...files, 'dist/styles.module.scss']), /Uncompiled Sass/)
+  assert.throws(() => verifyManifest({ ...pkg, engines: { node: '>=24' } }, files), /devEngines/)
 })
 
 test('dry run with no changeset and a simulated version PR', (t) => {

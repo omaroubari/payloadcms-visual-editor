@@ -4,7 +4,6 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
-import { compile } from 'sass'
 import { verifyManifest } from './manifest.mjs'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -118,17 +117,6 @@ try {
     bundle: true,
     write: false,
     outfile: 'client.js',
-    plugins: [
-      {
-        name: 'sass',
-        setup(builder) {
-          builder.onLoad({ filter: /\.module\.scss$/ }, ({ path }) => ({
-            contents: compile(path).css,
-            loader: 'local-css',
-          }))
-        },
-      },
-    ],
   })
   assert(
     result.outputFiles.some((output) => output.path.endsWith('.css') && output.contents.length),
