@@ -106,13 +106,6 @@
   "peerDependenciesMeta": {
     "@payloadcms/richtext-lexical": { "optional": true }
   },
-  "devEngines": {
-    "runtime": {
-      "name": "node",
-      "version": ">=24.17.0",
-      "onFail": "error"
-    }
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/omaroubari/payloadcms-visual-editor.git"
