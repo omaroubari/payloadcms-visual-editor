@@ -11,7 +11,7 @@ Edit CMS content directly on your live pages. Annotate everything else.
 - **Inline Content Editing** — Edit text, textarea, and Lexical rich text fields in preview, then save a draft or publish from the toolbar.
 - **Visual Annotation Mode** — Place numbered markers anywhere on the page — perfect for elements that live in code rather than your CMS
 - **Feedback Export** — Copy annotations as Markdown. MCP and webhooks are coming soon.
-- **Draft-Aware** — Full integration with Payload's draft mode, including save and publish from the toolbar
+- **Draft-Aware** — Save drafts and publish from the toolbar on draft-enabled collections, or save directly on collections without drafts
 - **React Component Detection** — Annotate with React component paths in development mode
 - **Draggable & Customizable** — Repositionable toolbar, dark/light theme, 7 marker colors, keyboard shortcuts (`Cmd+Shift+F` to toggle)
 - **Per-Collection Configuration** — Enable or disable editing per Payload collection
@@ -31,113 +31,37 @@ yarn add payloadcms-visual-editor
 
 ### Requirements
 
-- Payload CMS 3.x
-- Draft mode configured on your collections
+- Payload CMS `^3.82.1` and React 19
+- A Next.js frontend that reads through Payload's Local API, served from the same origin as Payload with the API at `/api`
+- A preview entry for editors, usually Next.js [draft mode](https://nextjs.org/docs/app/guides/draft-mode)
 
-> **Note:** The visual editor requires Payload's [draft mode](https://payloadcms.com/docs/versions/drafts) to be enabled. When fetching documents, pass `contentSourceMap: true` in the query `context` only for preview requests to enable editing metadata.
+> **Note:** Pass `contentSourceMap: true` in the query `context` only for preview requests. That is what turns on editing metadata, so public visitors never get it.
+>
+> [Payload drafts](https://payloadcms.com/docs/versions/drafts) are optional. On draft-enabled collections the toolbar offers **Save draft** and **Publish**. On collections without drafts it offers a single **Save** that writes straight to the live document.
 
 ## Quick Start
 
-### 1. Add the plugin to your Payload config
+Install the package, then paste this prompt into your coding agent. It sets up the plugin on a new site, and connects new blocks, fields and collections on a site that's already set up:
 
-```ts
-// payload.config.ts
-import { payloadVisualEditor } from 'payloadcms-visual-editor'
-
-export default buildConfig({
-  plugins: [
-    payloadVisualEditor({
-      collections: {
-        pages: true,
-        posts: true,
-      },
-    }),
-  ],
-})
+```text
+Set up payloadcms-visual-editor in this Payload CMS site, or connect new content to it if it's already set up.
+Install the package if needed, then read node_modules/payloadcms-visual-editor/docs/README.md and follow it.
+If you can't install yet, read https://raw.githubusercontent.com/omaroubari/payloadcms-visual-editor/main/docs/README.md instead.
 ```
 
-### 2. Mark fields and mount the toolbar
+To set it up by hand, follow [docs/setup.md](docs/setup.md).
 
-Pass the object that owns the field and its property name to `editable`. TypeScript suggests keys from the object. Unsupported fields and ordinary reads return `{}`, so the same components work on the public site.
+## Documentation
 
-```tsx
-import { editable, RichText } from 'payloadcms-visual-editor'
-import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
+- [How it works and which path to follow](docs/README.md)
+- [First-time setup](docs/setup.md)
+- [Connecting new blocks, fields and collections](docs/connect-content.md)
+- [Rich text fields](docs/rich-text.md)
+- [Component patterns](docs/component-patterns.md): which object to pass to `editable()`, blocks, heroes, link labels
+- [Adding a draft preview route](docs/draft-preview.md)
+- [Troubleshooting](docs/troubleshooting.md)
 
-// In your page component, use your trusted preview flag for the query.
-const page = await payload.findByID({
-  collection: 'pages',
-  id,
-  context: { contentSourceMap: draft },
-  draft,
-})
-
-return (
-  <>
-    <main>
-      <h1 {...editable(page.hero, 'heading')}>{page.hero.heading}</h1>
-      {page.layout.map((block) =>
-        block.blockType === 'features' ? (
-          <section key={block.id}>
-            <RichText {...editable(block, 'header')} data={block.header} />
-            {block.features.map((feature) => (
-              <div key={feature.id}>
-                <h3 {...editable(feature, 'title')}>{feature.title}</h3>
-                <p {...editable(feature, 'description')}>{feature.description}</p>
-              </div>
-            ))}
-          </section>
-        ) : null,
-      )}
-    </main>
-    {draft && page._sourceMap && (
-      <VisualEditorToolbar
-        documentInfo={{ id: page.id, collection: 'pages', hasDrafts: true }}
-        key={page.id}
-      />
-    )}
-  </>
-)
-```
-
-Keep the original object or spread its props when passing it to a component. Rebuilding an object from just `{ title, description }` drops its metadata. Filtering or reordering rows for display keeps each row's original Payload path.
-
-In preview, these objects also carry a `__payloadVisualEditor` property. Don't spread a Payload object directly onto an HTML element, such as `<a {...link}>`. Pass the props the element needs instead. Reads with `locale: 'all'` return no editing metadata.
-
-`RichText` loads the optional `@payloadcms/richtext-lexical` renderer on first use. Next.js handles this through streaming rendering. If you render outside Next.js, use a streaming React server renderer or a Suspense boundary.
-
-Without editable attributes, `RichText` uses Payload's standard markup. In preview it subscribes to the field and puts the marker on the container. With `disableContainer`, the public output stays unwrapped and preview uses a plain div for the click target.
-
-### 3. Customize rendering if needed
-
-You can pass Payload's usual `converters`, `disableIndent`, and `disableTextAlign` props. In Next.js, define function-valued converters inside a shared `'use client'` renderer so they don't cross the server/client boundary. See `dev/components/rich-text.tsx`.
-
-If you already have a client renderer that takes a Lexical `data` prop, wrap it once. Its existing props are forwarded, and it doesn't have to forward HTML attributes.
-
-```tsx
-'use client'
-
-import { withVisualEditing } from 'payloadcms-visual-editor/client'
-import { MyRichText } from './MyRichText'
-
-export const RichText = withVisualEditing(MyRichText)
-```
-
-Use the same `<RichText {...editable(page, 'header')} data={page.header} />` at each call site. For a custom integration that owns its own markup, the lower-level `useRichTextPreview(path, data)` hook remains available from `/client`.
-
-### 4. Start editing
-
-Only supply the source map in authenticated preview. Rich text markers include the serialized Lexical value in `data-payload-rich-text` so the editor can preserve details that aren't visible in the rendered page.
-
-Select words within a text segment to format them, or place the caret inside a segment to format the whole segment. Use Cmd or Ctrl with B, I, or U for bold, italic, or underline. Cmd/Ctrl+Z undoes an edit, Shift+Cmd/Ctrl+Z redoes it, and Cmd/Ctrl+Enter applies changes.
-
-Edit link labels inline and custom URLs below the text. Internal link destinations, uploads, embedded blocks, and custom nodes stay intact. Use Payload's admin editor to restructure the document or replace embeds.
-
-Choose **Apply changes** to stage the edit, then **Save** or **Publish** in the toolbar. With live preview enabled, typing, formatting, undo, and redo update the page immediately. Cancel restores the previous staged edit or the original field. Invalid link destinations stay out of the preview.
-
-For text, textarea, and rich text fields in blocks and arrays, include the zero-based row indexes in the field path. The demo uses `layout.0.header` for the first block's header and `layout.0.items.1.richText` for its second Content item. Both render through `dev/components/rich-text.tsx`.
-
-If you already have a SQLite demo database from before the block conversion, run `node dev/scripts/migrate-block-rich-text.mjs` with Node 24 before starting the dev server. The script backs up the database and converts the existing block and item copy in both pages and page versions. Fresh demo databases use the new fields automatically.
+## Editing Content
 
 Open a draft page on your frontend and activate the toolbar at the bottom of the viewport.
 
@@ -145,6 +69,12 @@ Open a draft page on your frontend and activate the toolbar at the bottom of the
 - **Annotate mode** lets you leave design feedback on page elements, including elements managed in code. Design feedback has its own markers and can be copied as Markdown.
 
 Press `P` while the toolbar is open to switch modes.
+
+Select words within a text segment to format them, or place the caret inside a segment to format the whole segment. Use Cmd or Ctrl with B, I, or U for bold, italic, or underline. Cmd/Ctrl+Z undoes an edit, Shift+Cmd/Ctrl+Z redoes it, and Cmd/Ctrl+Enter applies changes.
+
+Edit link labels inline and custom URLs below the text. Internal link destinations, uploads, embedded blocks, and custom nodes stay intact. Use Payload's admin editor to restructure the document or replace embeds.
+
+Choose **Apply changes** to stage the edit, then **Save** or **Publish** in the toolbar. With live preview enabled, typing, formatting, undo, and redo update the page immediately. Cancel restores the previous staged edit or the original field. Invalid link destinations stay out of the preview.
 
 ## Configuration
 
@@ -222,6 +152,8 @@ pnpm dev
 ```
 
 Visit [http://localhost:3000](http://localhost:3000) to see the demo app.
+
+If you already have a SQLite demo database from before the block conversion, run `node dev/scripts/migrate-block-rich-text.mjs` with Node 24 before starting the dev server. The script backs up the database and converts the existing block and item copy in both pages and page versions. Fresh demo databases use the new fields automatically.
 
 ### Testing & Linting
 
