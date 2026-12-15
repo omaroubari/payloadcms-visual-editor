@@ -8,16 +8,10 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from 'dev/components/ui/accordion'
+import { editable } from 'payloadcms-visual-editor'
 
-import type { EditableBlock } from '../RenderBlocks.js'
-
-export const FAQsBlock = ({
-  editable,
-  header,
-  items,
-  supportLink,
-  supportText,
-}: EditableBlock & FAQsBlockType) => {
+export const FAQsBlock = (block: FAQsBlockType) => {
+  const { header, items, supportLink, supportText } = block
   if (!header || !items?.length) {
     return null
   }
@@ -26,7 +20,7 @@ export const FAQsBlock = ({
     <section className="bg-muted py-16 md:py-24">
       <div className="mx-auto max-w-5xl px-4 md:px-6">
         <div>
-          <RichText {...editable('header')} className="[&_p]:text-balance" data={header} />
+          <RichText {...editable(block, 'header')} className="[&_p]:text-balance" data={header} />
         </div>
 
         <div className="mt-12">
@@ -43,10 +37,10 @@ export const FAQsBlock = ({
                   value={`item-${index + 1}`}
                 >
                   <AccordionTrigger className="cursor-pointer text-base hover:no-underline">
-                    <span {...editable(`items.${index}.question`)}>{item.question}</span>
+                    <span {...editable(item, 'question')}>{item.question}</span>
                   </AccordionTrigger>
                   <AccordionContent keepMounted>
-                    <p {...editable(`items.${index}.answer`)} className="text-base">
+                    <p {...editable(item, 'answer')} className="text-base">
                       {item.answer}
                     </p>
                   </AccordionContent>
@@ -57,13 +51,13 @@ export const FAQsBlock = ({
 
           {supportText || supportLink ? (
             <p className="text-muted-foreground mt-6">
-              {supportText ? <span {...editable('supportText')}>{supportText}</span> : null}
+              {supportText ? <span {...editable(block, 'supportText')}>{supportText}</span> : null}
               {supportText && supportLink ? ' ' : null}
               <CMSLink
                 {...supportLink}
                 appearance="inline"
                 className="text-primary font-medium hover:underline"
-                labelAttrs={editable('supportLink.label')}
+                labelAttrs={supportLink ? editable(supportLink, 'label') : undefined}
               />
             </p>
           ) : null}

@@ -3,6 +3,7 @@ import type { Field } from 'payload'
 import type { EditableValue } from '../types.js'
 import type { RichTextValue } from './rich-text.js'
 
+import { type EditingMetadata, metadataKey, readMetadata } from './editing-metadata.js'
 import { isRichTextValue } from './rich-text.js'
 
 export type ContentSourceMap = Record<string, EditableValue>
@@ -53,121 +54,137 @@ function appendPath(path: string, segment: string): string {
   return path ? `${path}.${segment}` : segment
 }
 
-/**
- * Recursively traverses Payload fields and builds a source map of editable values.
- * @param params.fields - Array of Payload fields to process
- * @param params.path - Current path in dot notation
- * @param params.source - Source document object to extract values from
- * @param params.fieldMap - Map to populate with path -> value entries
- */
-function addEditableFields({
-  fieldMap,
-  fields,
-  path,
-  source,
-}: {
-  fieldMap: EditableFieldMap
-  fields: Field[]
-  path: string
-  source: unknown
-}): void {
-  for (const field of fields) {
-    switch (field.type) {
-      case 'array':
-      case 'blocks': {
-        const rows = getNamedValue(source, field.name)
-        if (!Array.isArray(rows)) {
-          break
-        }
+type Traversal =
+  | { fieldMap: EditableFieldMap; mode: 'map' }
+  | { mode: 'preview'; sourceMap: ContentSourceMap }
+  | { mode: 'strip' }
 
-        rows.forEach((row, index) => {
-          if (!isRecord(row)) {
-            return
-          }
-          const rowFields =
-            field.type === 'array'
-              ? field.fields
-              : field.blocks.find((block) => block.slug === getNamedValue(row, 'blockType'))?.fields
-          if (!rowFields) {
-            return
-          }
+// Only copy schema containers. JSON, populated relationships and Lexical trees
+// are opaque values and must never be decorated or recursively cleaned.
+function walkObject(fields: Field[], source: unknown, path: string, traversal: Traversal): unknown {
+  if (!isRecord(source)) {
+    return source
+  }
 
-          addEditableFields({
-            fieldMap,
-            fields: rowFields,
-            path: appendPath(path, `${field.name}.${index}`),
-            source: row,
-          })
-        })
-        break
-      }
+  const result = traversal.mode === 'map' ? source : { ...source }
+  const metadata: EditingMetadata | undefined =
+    traversal.mode === 'preview' ? { paths: {}, version: 1 } : undefined
+  let hasMetadataField = false
 
-      case 'collapsible':
-      case 'row': {
-        addEditableFields({
-          fieldMap,
-          fields: field.fields,
-          path,
-          source,
-        })
-        break
-      }
-
-      case 'group': {
-        const nextPath = 'name' in field ? appendPath(path, field.name) : path
-        const nextSource = 'name' in field ? getNamedValue(source, field.name) : source
-
-        addEditableFields({
-          fieldMap,
-          fields: field.fields,
-          path: nextPath,
-          source: nextSource,
-        })
-        break
-      }
-
-      case 'richText': {
-        const value = getNamedValue(source, field.name)
-
-        if (isRichTextValue(value)) {
-          fieldMap[appendPath(path, field.name)] = { type: field.type, value }
-        }
-
-        break
-      }
-
-      case 'tabs': {
-        for (const tab of field.tabs) {
-          if ('name' in tab && tab.name) {
-            addEditableFields({
-              fieldMap,
-              fields: tab.fields,
-              path: appendPath(path, tab.name),
-              source: getNamedValue(source, tab.name),
-            })
-          } else {
-            addEditableFields({
-              fieldMap,
-              fields: tab.fields,
-              path,
-              source,
-            })
-          }
-        }
-        break
-      }
-      case 'text':
-      case 'textarea': {
-        const value = getNamedValue(source, field.name)
-
-        if (typeof value === 'string') {
-          fieldMap[appendPath(path, field.name)] = { type: field.type, value }
-        }
-
-        break
+  function addField(name: string, field: EditableField) {
+    const fullPath = appendPath(path, name)
+    if (traversal.mode === 'map') {
+      traversal.fieldMap[fullPath] = field
+    } else if (traversal.mode === 'preview') {
+      traversal.sourceMap[fullPath] = field.value
+      if (metadata) {
+        metadata.paths[name] = fullPath
       }
     }
   }
+
+  function visitGroup(name: string | undefined, children: Field[]) {
+    if (name === metadataKey) {
+      hasMetadataField = true
+    }
+    if (!name) {
+      visit(children)
+    } else if (Object.hasOwn(result, name)) {
+      const child = walkObject(children, result[name], appendPath(path, name), traversal)
+      if (traversal.mode !== 'map') {
+        result[name] = child
+      }
+    }
+  }
+
+  // Layout-only fields share their parent's paths and metadata.
+  function visit(fields: Field[]) {
+    for (const field of fields) {
+      if ('name' in field && field.name === metadataKey) {
+        hasMetadataField = true
+      }
+      switch (field.type) {
+        case 'array':
+        case 'blocks': {
+          const rows = getNamedValue(result, field.name)
+          if (!Array.isArray(rows)) {
+            break
+          }
+          const visitRow = (row: unknown, index: number) => {
+            const children =
+              field.type === 'array'
+                ? field.fields
+                : field.blocks.find((block) => block.slug === getNamedValue(row, 'blockType'))
+                    ?.fields
+            return children
+              ? walkObject(children, row, appendPath(path, `${field.name}.${index}`), traversal)
+              : row
+          }
+          if (traversal.mode === 'map') {
+            rows.forEach(visitRow)
+          } else {
+            result[field.name] = rows.map(visitRow)
+          }
+          break
+        }
+        case 'collapsible':
+        case 'row':
+          visit(field.fields)
+          break
+        case 'group':
+          visitGroup('name' in field ? field.name : undefined, field.fields)
+          break
+        case 'richText':
+        case 'text':
+        case 'textarea': {
+          if (traversal.mode === 'strip') {
+            break
+          }
+          const value = getNamedValue(result, field.name)
+          if (field.type === 'richText') {
+            if (isRichTextValue(value)) {
+              addField(field.name, { type: field.type, value })
+            }
+          } else if (typeof value === 'string') {
+            addField(field.name, { type: field.type, value })
+          }
+          break
+        }
+        case 'tabs':
+          for (const tab of field.tabs) {
+            visitGroup('name' in tab ? tab.name : undefined, tab.fields)
+          }
+          break
+      }
+    }
+  }
+
+  visit(fields)
+  // A declared field wins even when its JSON looks like plugin metadata.
+  if (!hasMetadataField && traversal.mode !== 'map') {
+    if (readMetadata(result)) {
+      delete result[metadataKey]
+    }
+    if (metadata && !Object.hasOwn(result, metadataKey)) {
+      result[metadataKey] = metadata
+    }
+  }
+  return result
+}
+
+export function previewDocument<T extends object>(
+  fields: Field[],
+  doc: T,
+): { _sourceMap: ContentSourceMap } & T {
+  const sourceMap: ContentSourceMap = Object.create(null)
+  const preview = walkObject(fields, doc, '', { mode: 'preview', sourceMap }) as T
+  return { ...preview, _sourceMap: { ...sourceMap } }
+}
+
+export function stripEditingMetadata<T extends object>(fields: Field[], doc: T): T {
+  const clean = walkObject(fields, doc, '', { mode: 'strip' }) as { _sourceMap?: unknown } & T
+  delete clean._sourceMap
+  return clean
 }
 
 /**
@@ -180,12 +197,7 @@ export function buildEditableFieldMap(fields: Field[], document: unknown): Edita
   // Paths such as "constructor" must never resolve to inherited properties.
   const fieldMap: EditableFieldMap = Object.create(null)
 
-  addEditableFields({
-    fieldMap,
-    fields,
-    path: '',
-    source: document,
-  })
+  walkObject(fields, document, '', { fieldMap, mode: 'map' })
 
   return fieldMap
 }

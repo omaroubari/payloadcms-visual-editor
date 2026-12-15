@@ -1,6 +1,6 @@
 import type { MediaSectionBlock as MediaSectionBlockType } from '@/payload-types'
 
-import type { EditableBlock } from '../RenderBlocks.js'
+import { editable } from 'payloadcms-visual-editor'
 
 const getImageURL = (media?: MediaSectionBlockType['media']) => {
   if (!media || typeof media !== 'object') {
@@ -10,7 +10,8 @@ const getImageURL = (media?: MediaSectionBlockType['media']) => {
   return media.url ?? null
 }
 
-export const MediaBlock = ({ caption, editable, media }: EditableBlock & MediaSectionBlockType) => {
+export const MediaBlock = (block: MediaSectionBlockType) => {
+  const { caption, media } = block
   const imageURL = getImageURL(media)
 
   if (!imageURL && !caption) {
@@ -31,7 +32,7 @@ export const MediaBlock = ({ caption, editable, media }: EditableBlock & MediaSe
         </div>
 
         {caption ? (
-          <p {...editable('caption')} className="text-muted-foreground mt-4 text-sm">
+          <p {...editable(block, 'caption')} className="text-muted-foreground mt-4 text-sm">
             {caption}
           </p>
         ) : null}

@@ -1,7 +1,7 @@
 import { CMSLink } from '@/components/cms-link'
 import { HeroHeader } from 'dev/components/header'
 import { Sparkle } from 'lucide-react'
-import { createEditableAttrs, type EditableValue } from 'payloadcms-visual-editor'
+import { editable } from 'payloadcms-visual-editor'
 import React from 'react'
 
 import type { HeroData } from '../RenderHero'
@@ -14,21 +14,13 @@ const getImageURL = (media?: HeroData['media']) => {
   return media.url ?? null
 }
 
-export const HighImpactHero: React.FC<HeroData> = ({
-  _sourceMap,
-  announcement,
-  heading,
-  links,
-  media,
-  subheading,
-}) => {
+export const HighImpactHero: React.FC<HeroData> = (hero) => {
+  const { announcement, heading, links, media, subheading } = hero
   if (!heading) {
     return null
   }
 
   const imageURL = getImageURL(media)
-
-  const editable = createEditableAttrs(_sourceMap as Record<string, EditableValue> | undefined)
 
   return (
     <>
@@ -47,14 +39,14 @@ export const HighImpactHero: React.FC<HeroData> = ({
                     <div className="absolute inset-x-1.5 inset-y-0 border-x border-dotted border-white/25" />
                     <Sparkle className="size-3 fill-white stroke-white drop-shadow" />
                   </div>
-                  <span {...editable('hero.announcement')} className="font-medium">
+                  <span {...editable(hero, 'announcement')} className="font-medium">
                     {announcement}
                   </span>
                 </div>
               ) : null}
 
               <h1
-                {...editable('hero.heading')}
+                {...editable(hero, 'heading')}
                 className="mx-auto mt-8 max-w-3xl text-balance text-4xl font-bold tracking-tight sm:text-5xl"
               >
                 {heading}
@@ -62,7 +54,7 @@ export const HighImpactHero: React.FC<HeroData> = ({
 
               {subheading ? (
                 <p
-                  {...editable('hero.subheading')}
+                  {...editable(hero, 'subheading')}
                   className="text-muted-foreground mx-auto my-6 max-w-xl text-balance text-xl"
                 >
                   {subheading}
@@ -72,12 +64,7 @@ export const HighImpactHero: React.FC<HeroData> = ({
               {links?.length ? (
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   {links.map(({ link }, index) => (
-                    <CMSLink
-                      key={index}
-                      {...link}
-                      labelAttrs={editable(`hero.links.${index}.link.label`)}
-                      size="lg"
-                    />
+                    <CMSLink key={index} {...link} labelAttrs={editable(link, 'label')} size="lg" />
                   ))}
                 </div>
               ) : null}

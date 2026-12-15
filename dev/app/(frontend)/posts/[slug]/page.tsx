@@ -1,7 +1,7 @@
 import configPromise from '@payload-config'
 import { draftMode } from 'next/headers'
 import { getPayload } from 'payload'
-import { createEditableAttrs } from 'payloadcms-visual-editor'
+import { editable } from 'payloadcms-visual-editor'
 import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
 
 type Args = {
@@ -30,7 +30,6 @@ export default async function Post({ params: paramsPromise }: Args) {
   })
 
   const post = postResult.docs[0]
-  const editable = createEditableAttrs(post._sourceMap as Record<string, string> | undefined)
 
   if (!post) {
     return (
@@ -45,10 +44,13 @@ export default async function Post({ params: paramsPromise }: Args) {
       <main className="min-h-screen bg-slate-50 px-6 py-16">
         <article className="mx-auto max-w-3xl">
           <p className="mb-4 text-sm font-semibold uppercase text-slate-500">Non-draft post</p>
-          <h1 {...editable('title')} className="text-5xl font-bold tracking-normal text-slate-950">
+          <h1
+            {...editable(post, 'title')}
+            className="text-5xl font-bold tracking-normal text-slate-950"
+          >
             {post.title}
           </h1>
-          <p {...editable('excerpt')} className="mt-6 text-xl leading-8 text-slate-700">
+          <p {...editable(post, 'excerpt')} className="mt-6 text-xl leading-8 text-slate-700">
             {post.excerpt}
           </p>
         </article>

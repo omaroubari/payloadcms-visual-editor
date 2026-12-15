@@ -34,7 +34,7 @@ yarn add payloadcms-visual-editor
 - Payload CMS 3.x
 - Draft mode configured on your collections
 
-> **Note:** The visual editor requires Payload's [draft mode](https://payloadcms.com/docs/versions/drafts) to be enabled. When fetching documents, pass `contentSourceMap: true` in the query `context` to populate the `_sourceMap` field.
+> **Note:** The visual editor requires Payload's [draft mode](https://payloadcms.com/docs/versions/drafts) to be enabled. When fetching documents, pass `contentSourceMap: true` in the query `context` only for preview requests to enable editing metadata.
 
 ## Quick Start
 
@@ -58,23 +58,39 @@ export default buildConfig({
 
 ### 2. Mark fields and mount the toolbar
 
-Use `createEditableAttrs` once per page. Spread `editable(path)` onto a text element or the plugin's `RichText` component. Mount one toolbar anywhere in the same preview page.
+Pass the object that owns the field and its property name to `editable`. TypeScript suggests keys from the object. Unsupported fields and ordinary reads return `{}`, so the same components work on the public site.
 
 ```tsx
-import { createEditableAttrs, type ContentSourceMap, RichText } from 'payloadcms-visual-editor'
+import { editable, RichText } from 'payloadcms-visual-editor'
 import { VisualEditorToolbar } from 'payloadcms-visual-editor/client'
 
-// Inside your existing page component, after loading the page:
-const sourceMap = draft ? (page._sourceMap as ContentSourceMap | undefined) : undefined
-const editable = createEditableAttrs(sourceMap)
+// In your page component, use your trusted preview flag for the query.
+const page = await payload.findByID({
+  collection: 'pages',
+  id,
+  context: { contentSourceMap: draft },
+  draft,
+})
 
 return (
   <>
     <main>
-      <h1 {...editable('title')}>{page.title}</h1>
-      <RichText {...editable('header')} data={page.header} />
+      <h1 {...editable(page.hero, 'heading')}>{page.hero.heading}</h1>
+      {page.layout.map((block) =>
+        block.blockType === 'features' ? (
+          <section key={block.id}>
+            <RichText {...editable(block, 'header')} data={block.header} />
+            {block.features.map((feature) => (
+              <div key={feature.id}>
+                <h3 {...editable(feature, 'title')}>{feature.title}</h3>
+                <p {...editable(feature, 'description')}>{feature.description}</p>
+              </div>
+            ))}
+          </section>
+        ) : null,
+      )}
     </main>
-    {sourceMap && (
+    {draft && page._sourceMap && (
       <VisualEditorToolbar
         documentInfo={{ id: page.id, collection: 'pages', hasDrafts: true }}
         key={page.id}
@@ -83,6 +99,10 @@ return (
   </>
 )
 ```
+
+Keep the original object or spread its props when passing it to a component. Rebuilding an object from just `{ title, description }` drops its metadata. Filtering or reordering rows for display keeps each row's original Payload path.
+
+In preview, these objects also carry a `__payloadVisualEditor` property. Don't spread a Payload object directly onto an HTML element, such as `<a {...link}>`. Pass the props the element needs instead. Reads with `locale: 'all'` return no editing metadata.
 
 `RichText` loads the optional `@payloadcms/richtext-lexical` renderer on first use. Next.js handles this through streaming rendering. If you render outside Next.js, use a streaming React server renderer or a Suspense boundary.
 
@@ -103,7 +123,7 @@ import { MyRichText } from './MyRichText'
 export const RichText = withVisualEditing(MyRichText)
 ```
 
-Use the same `<RichText {...editable('header')} data={page.header} />` at each call site. For a custom integration that owns its own markup, the lower-level `useRichTextPreview(path, data)` hook remains available from `/client`.
+Use the same `<RichText {...editable(page, 'header')} data={page.header} />` at each call site. For a custom integration that owns its own markup, the lower-level `useRichTextPreview(path, data)` hook remains available from `/client`.
 
 ### 4. Start editing
 
@@ -170,22 +190,13 @@ payloadVisualEditor({
 
 ## How It Works
 
-1. **Plugin injection** — The plugin adds a virtual `_sourceMap` JSON field to each configured collection
-2. **Query with `contentSourceMap`** — When you query a document with `context: { contentSourceMap: true }`, Payload populates the `_sourceMap` field with content-to-path mappings
-3. **`createEditableAttrs()`** — Extracts paths from `_sourceMap` and returns `data-payload-path` attributes to spread on your elements
-4. **Toolbar activation** — The `VisualEditorToolbar` reads these attributes to identify editable elements, enabling click-to-edit and annotation on your live pages
+On a read with `context: { contentSourceMap: true }`, the plugin walks the schema and copies the document, groups, named tabs, blocks, and array rows. Each copy carries a serializable `__payloadVisualEditor` property with paths for its own text, textarea, and rich text fields. The existing `_sourceMap` and `createEditableAttrs(sourceMap)(path)` API remain available.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  Payload Query (contentSourceMap: true)                  │
-│         ↓                                                │
-│  _sourceMap field populated with content-to-path data    │
-│         ↓                                                │
-│  createEditableAttrs() → data-payload-path attributes    │
-│         ↓                                                │
-│  VisualEditorToolbar reads paths → enables editing       │
-└─────────────────────────────────────────────────────────┘
-```
+For example, `editable(feature, 'title')` can return `{ 'data-payload-path': 'layout.1.features.0.title' }`. The toolbar uses this path to locate the field. Rich text also receives `data-payload-rich-text` with the serialized Lexical value.
+
+If a schema already defines `__payloadVisualEditor`, the plugin preserves that field and skips adding metadata to that object. Use the path-based helper for that object.
+
+The plugin strips its metadata before writes. It leaves JSON and Lexical contents untouched. The mutation endpoint checks each path against the stored document and schema independently of preview metadata.
 
 ## Contributing
 
