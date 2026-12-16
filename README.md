@@ -170,7 +170,15 @@ pnpm typecheck   # Run TypeScript type checking
 pnpm build       # Build the package
 ```
 
-See the [release guide](RELEASING.md) for changesets, package checks and maintainer setup.
+### Releasing
+
+1. For a user-visible change, run `pnpm exec changeset` and commit the generated file with your PR.
+2. After merge, the bot opens a **Version Packages** PR. Merging it (keep the default merge message) builds, checks and publishes to npm with provenance, then creates the `v<version>` GitHub release.
+3. If a publish fails, fix the cause and run `gh workflow run release.yml --ref main` to publish the version on `main`.
+
+To check the package locally: `pnpm build && pnpm check:package` (writes `artifacts/package.tgz`).
+
+Publishing uses npm trusted publishing from `release.yml` with the GitHub environment `npm`, so no npm token is needed.
 
 ## Attribution
 
