@@ -27,36 +27,52 @@ test.describe('Editable field identification', () => {
     await login(page)
     await enterHomePreview(page)
 
-    const rows = [0, 1, 2]
+    const fourRows = [0, 1, 2, 3]
     const paths = [
       'hero.announcement',
       'hero.heading',
       'hero.subheading',
       'hero.links.0.link.label',
       'hero.links.1.link.label',
-      'layout.0.eyebrow',
-      'layout.0.header',
-      'layout.0.items.0.richText',
-      'layout.0.items.1.richText',
+      'layout.0.caption',
       'layout.1.header',
-      ...rows.flatMap((i) => [
-        `layout.1.features.${i}.title`,
-        `layout.1.features.${i}.description`,
-      ]),
+      'layout.1.description',
+      'layout.1.items.0.richText',
+      'layout.1.items.1.richText',
       'layout.2.header',
-      ...rows.flatMap((i) => [
-        `layout.2.items.${i}.name`,
-        `layout.2.items.${i}.role`,
-        `layout.2.items.${i}.content`,
-      ]),
+      ...fourRows.flatMap((i) => [`layout.2.items.${i}.title`, `layout.2.items.${i}.description`]),
       'layout.3.header',
-      ...rows.flatMap((i) => [`layout.3.items.${i}.question`, `layout.3.items.${i}.answer`]),
-      'layout.3.supportText',
-      'layout.3.supportLink.label',
+      'layout.3.description',
+      ...[0, 1, 2].flatMap((i) => [`layout.3.items.${i}.value`, `layout.3.items.${i}.label`]),
       'layout.4.header',
-      'layout.4.links.0.link.label',
-      'layout.4.links.1.link.label',
-      'layout.5.caption',
+      'layout.4.activity',
+      'layout.4.conversation',
+      'layout.4.health',
+      'layout.4.value',
+      'layout.4.label',
+      'layout.5.header',
+      ...fourRows.flatMap((i) =>
+        ['name', 'price', 'description', 'benefits', 'link.label'].map(
+          (field) => `layout.5.items.${i}.${field}`,
+        ),
+      ),
+      'layout.6.header',
+      ...[0, 1, 2, 3, 4].flatMap((i) => [
+        `layout.6.items.${i}.question`,
+        `layout.6.items.${i}.answer`,
+      ]),
+      'layout.6.supportText',
+      'layout.6.supportLink.label',
+      'layout.7.header',
+      'layout.7.links.0.link.label',
+      'layout.7.links.1.link.label',
+      'layout.8.copyright',
+      ...fourRows.flatMap((i) => [
+        `layout.8.items.${i}.heading`,
+        ...(i === 1 ? [0, 1, 2, 3, 4] : fourRows).map(
+          (j) => `layout.8.items.${i}.links.${j}.link.label`,
+        ),
+      ]),
     ]
     const markers = page.locator('main [data-payload-path]')
     await expect(markers).toHaveCount(paths.length)
@@ -65,7 +81,7 @@ test.describe('Editable field identification', () => {
         nodes.map((node) => node.getAttribute('data-payload-path')).sort(),
       ),
     ).toEqual(paths.sort())
-    await expect(page.locator('main [data-payload-rich-text]')).toHaveCount(7)
+    await expect(page.locator('main [data-payload-rich-text]')).toHaveCount(12)
   })
 
   test('clicking a CMS field opens the edit popup', async ({ page }) => {
@@ -82,7 +98,7 @@ test.describe('Editable field identification', () => {
     await login(page)
     await enterHomePreview(page)
     await openToolbar(page)
-    const title = page.locator('[data-payload-path="layout.0.header"] h2')
+    const title = page.locator('[data-payload-path="layout.1.header"] h2')
     const popup = page.locator('dialog[data-annotation-popup]')
 
     for (const y of [200, 650]) {
@@ -91,7 +107,7 @@ test.describe('Editable field identification', () => {
         y,
       )
       const field = (await title.boundingBox())!
-      const x = Math.floor(field.x + 180)
+      const x = Math.floor(field.x + field.width / 2)
       // Click at exact viewport coordinates, independent of subpixel text layout.
       await page.mouse.click(x, y)
       await expect(popup).toBeVisible()
@@ -114,7 +130,7 @@ test.describe('Editable field identification', () => {
     await login(page)
     await enterHomePreview(page)
     await openToolbar(page)
-    const header = page.locator('[data-payload-path="layout.0.header"]')
+    const header = page.locator('[data-payload-path="layout.1.header"]')
     const title = header.locator('h2')
     const original = await title.innerText()
     await title.click()
@@ -124,7 +140,7 @@ test.describe('Editable field identification', () => {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(title).toHaveText('Local copy')
     await openToolbar(page)
-    await header.locator('p').click()
+    await title.click()
     await page.getByRole('button', { name: 'Delete edit' }).click()
     await expect(title).toHaveText(original)
   })
@@ -134,7 +150,7 @@ test.describe('Editable field identification', () => {
     await enterHomePreview(page)
     await openToolbar(page)
 
-    await page.getByText('Add hero media in Payload', { exact: true }).click()
+    await page.getByRole('img', { name: 'Spotify', exact: true }).click()
     await expect(page.locator('[data-annotation-popup]')).toHaveCount(0)
   })
 
@@ -156,7 +172,7 @@ test.describe('Editable field identification', () => {
     const replacement = 'Replacement heading'
 
     await modeToggle.click()
-    await page.getByText('Add hero media in Payload', { exact: true }).click()
+    await page.getByRole('img', { name: 'Spotify', exact: true }).click()
     await popup.getByPlaceholder('What should change?', { exact: true }).fill(feedback)
     await popup.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(popup).toHaveCount(0)

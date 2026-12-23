@@ -35,8 +35,9 @@ beforeAll(async () => {
   if (page) {
     const resetHero = {
       ...page.hero,
-      heading: 'Build 10x Faster with Mist',
-      subheading: 'Craft. Build. Ship modern websites with AI support.',
+      heading: 'One CRM. Every customer.',
+      subheading:
+        'Leads, deals, tasks, and conversations — all through a single unified CRM. Start selling in seconds.',
     }
 
     await payload.update({
@@ -151,25 +152,26 @@ describe('Preview source map integration', () => {
     expect(editable(page, 'title')).toEqual({ 'data-payload-path': 'title' })
     expect(editable(page.hero, 'heading')).toEqual({ 'data-payload-path': 'hero.heading' })
     expect(editable(page.hero, 'type')).toEqual({})
-    const block = page.layout[1]
-    if (block.blockType !== 'features') {
-      throw new Error('Expected seeded Features block')
+    const block = page.layout[2]
+    if (block.blockType !== 'integrations') {
+      throw new Error('Expected seeded Integrations block')
     }
-    expect(editable(block.features[0], 'title')).toEqual({
-      'data-payload-path': 'layout.1.features.0.title',
+    expect(editable(block.items[0], 'title')).toEqual({
+      'data-payload-path': 'layout.2.items.0.title',
     })
     expect(page?._sourceMap).toMatchObject({
-      'hero.heading': 'Build 10x Faster with Mist',
-      'hero.subheading': 'Craft. Build. Ship modern websites with AI support.',
+      'hero.heading': 'One CRM. Every customer.',
+      'hero.subheading':
+        'Leads, deals, tasks, and conversations — all through a single unified CRM. Start selling in seconds.',
       title: 'Home',
     })
     expect(page?._sourceMap).not.toHaveProperty('hero.type')
     expect(page?._sourceMap).toMatchObject({
-      'layout.0.header': { root: { type: 'root' } },
-      'layout.0.items.1.richText': { root: { type: 'root' } },
       'layout.1.header': { root: { type: 'root' } },
+      'layout.1.items.1.richText': { root: { type: 'root' } },
+      'layout.2.header': { root: { type: 'root' } },
     })
-    expect(Object.keys(page?._sourceMap ?? {})).not.toContain('layout.0.items.0.illustration')
+    expect(Object.keys(page?._sourceMap ?? {})).not.toContain('layout.1.media')
   })
 
   test('non-preview reads omit the source map and unknown paths return no attrs', async () => {
@@ -227,8 +229,9 @@ describe('Visual editor save mutation', () => {
       applyPagePatches(
         {
           hero: {
-            heading: 'Build 10x Faster with Mist',
-            subheading: 'Craft. Build. Ship modern websites with AI support.',
+            heading: 'One CRM. Every customer.',
+            subheading:
+              'Leads, deals, tasks, and conversations — all through a single unified CRM. Start selling in seconds.',
           },
           title: 'Home',
         },
@@ -361,12 +364,12 @@ describe('Visual editor save mutation', () => {
       [{ path: 'hero.links', value: 'Unsupported non-string target' }],
       [{ path: 'hero.type', value: 'none' }],
       [{ fieldType: 'text', path: 'hero.type', value: 'none' }],
-      [{ path: 'layout.0.header.root.children.0.children.0.text', value: 'Nested text node' }],
-      [{ path: 'layout.0.header', value: 'Invalid rich-text value' }],
+      [{ path: 'layout.1.header.root.children.0.children.0.text', value: 'Nested text node' }],
+      [{ path: 'layout.1.header', value: 'Invalid rich-text value' }],
       [{ path: 'title', value: { root: { type: 'root', children: [], version: 1 } } }],
       [
         {
-          path: 'layout.0.header',
+          path: 'layout.1.header',
           value: { root: { type: 'root', children: [null], version: 1 } },
         },
       ],
@@ -423,7 +426,7 @@ describe('Visual editor save mutation', () => {
           patches: [
             { path: 'title', value: 'Do not persist' },
             { path: 'hero.type', value: 'none' },
-            { path: 'layout.0.header', value: 'Flattened' },
+            { path: 'layout.1.header', value: 'Flattened' },
             { path: 'hero.subheading', value: { root: { type: 'root', children: [] } } },
           ],
         }),
@@ -434,7 +437,7 @@ describe('Visual editor save mutation', () => {
     expect(await response.json()).toMatchObject({
       fieldErrors: [
         { path: 'hero.type' },
-        { path: 'layout.0.header' },
+        { path: 'layout.1.header' },
         { path: 'hero.subheading' },
       ],
       path: 'hero.type',
@@ -461,9 +464,9 @@ describe('Visual editor save mutation', () => {
       where: { email: { equals: 'dev@payloadcms.com' } },
     })
 
-    const block = page.layout[0]
-    if (block.blockType !== 'content') {
-      throw new Error('Expected Content')
+    const block = page.layout[1]
+    if (block.blockType !== 'workspace') {
+      throw new Error('Expected Workspace')
     }
     const original = block.header
 
@@ -473,10 +476,10 @@ describe('Visual editor save mutation', () => {
 
     const attrs = editable(block, 'header')
     expect(attrs).toEqual(
-      createEditableAttrs(page._sourceMap as ContentSourceMap)('layout.0.header'),
+      createEditableAttrs(page._sourceMap as ContentSourceMap)('layout.1.header'),
     )
     expect(attrs).toEqual({
-      'data-payload-path': 'layout.0.header',
+      'data-payload-path': 'layout.1.header',
       'data-payload-rich-text': JSON.stringify(original),
     })
 
@@ -497,14 +500,14 @@ describe('Visual editor save mutation', () => {
 
     const originalLayout = await read()
     const expected = structuredClone(originalLayout)
-    const intro = expected[0]
-    const features = expected[1]
-    if (intro.blockType !== 'content' || features.blockType !== 'features') {
-      throw new Error('Expected seeded Content and Features blocks')
+    const intro = expected[1]
+    const integrations = expected[2]
+    if (intro.blockType !== 'workspace' || integrations.blockType !== 'integrations') {
+      throw new Error('Expected seeded Workspace and Integrations blocks')
     }
-    intro.eyebrow = 'Editor preview'
-    features.features[1].title = 'Review code'
-    features.features[1].description = 'Check the changes before merging.'
+    intro.description = 'Editor preview'
+    integrations.items[1].title = 'Review code'
+    integrations.items[1].description = 'Check the changes before merging.'
 
     const mutate = (action: 'publish' | 'save') =>
       visualEditorMutationHandler({
@@ -516,17 +519,17 @@ describe('Visual editor save mutation', () => {
             action,
             collection: 'pages',
             patches: [
-              { path: 'layout.0.header', value: content },
-              { path: 'layout.0.eyebrow', value: intro.eyebrow },
-              { path: 'layout.1.features.1.title', value: features.features[1].title },
-              { path: 'layout.1.features.1.description', value: features.features[1].description },
+              { path: 'layout.1.header', value: content },
+              { path: 'layout.1.description', value: intro.description },
+              { path: 'layout.2.items.1.title', value: integrations.items[1].title },
+              { path: 'layout.2.items.1.description', value: integrations.items[1].description },
             ],
           }),
         payload,
         user,
       } as never)
 
-    const updated = [{ ...intro, header: content }, ...expected.slice(1)]
+    const updated = [...expected.slice(0, 1), { ...intro, header: content }, ...expected.slice(2)]
     try {
       const saved = await mutate('save')
       expect(saved.status, await saved.text()).toBe(200)

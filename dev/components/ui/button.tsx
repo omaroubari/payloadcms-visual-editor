@@ -50,7 +50,9 @@ const Button = ({
   return (
     <ButtonPrimitive
       className={cn(buttonVariants({ className, size, variant }))}
+      data-size={size ?? 'sm'}
       data-slot="button"
+      data-variant={variant ?? 'default'}
       ref={ref}
       render={asChild ? <Slot /> : render}
       {...props}

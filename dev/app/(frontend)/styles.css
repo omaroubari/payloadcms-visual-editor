@@ -102,3 +102,82 @@
     @apply font-sans;
   }
 }
+
+.dusk {
+  color-scheme: dark;
+  --font-sans: var(--font-inter), sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+  --background: var(--color-zinc-950);
+  --foreground: var(--color-white);
+  --card: color-mix(in oklab, var(--color-zinc-800) 55%, #000);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: var(--color-zinc-800);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--color-zinc-800);
+  --muted-foreground: var(--color-zinc-400);
+  --accent: var(--color-zinc-800);
+  --accent-foreground: var(--foreground);
+  --input: var(--color-zinc-800);
+  --ring: var(--foreground);
+  --border: rgb(255 255 255 / 7.5%);
+  --radius: 0.5rem;
+  font-family: var(--font-sans);
+  @apply antialiased;
+}
+
+.dusk [data-slot='button'] {
+  @apply rounded-full text-sm font-medium transition duration-200 active:scale-98;
+}
+.dusk [data-slot='button'][data-size='sm'] {
+  @apply h-8 px-3 text-[0.8rem];
+}
+.dusk [data-slot='button'][data-size='lg'] {
+  @apply h-10 px-5;
+}
+.dusk [data-slot='button'][data-variant='default'] {
+  @apply shadow-sm shadow-black/10 hover:bg-primary/90 hover:brightness-100;
+}
+.dusk [data-slot='button'][data-variant='outline'] {
+  @apply border-0 bg-foreground/5 shadow-sm shadow-black/10 ring-1 ring-foreground/10 hover:bg-muted/50;
+}
+
+.dusk section {
+  scroll-margin-top: 5rem;
+}
+.dusk h2,
+.dusk h2 + p {
+  @apply text-4xl font-medium tracking-tight text-balance;
+}
+.dusk h2 + p {
+  margin-top: 0;
+}
+.dusk .copy :is(h3, p) {
+  display: inline;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.dusk .copy h3::after {
+  content: ' ';
+}
+@media (min-width: 48rem) {
+  .dusk #product h2 {
+    @apply text-5xl;
+  }
+}
+@media (min-width: 64rem) {
+  .dusk :is(#solutions, #stats, #pricing) :is(h2, h2 + p) {
+    @apply text-5xl;
+  }
+}
+
+.dusk #pricing h2:has(+ p),
+.dusk #pricing h2 + p {
+  display: inline;
+}
+.dusk #pricing h2:has(+ p)::after {
+  content: ' ';
+}

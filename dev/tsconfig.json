@@ -9,6 +9,7 @@
     "collections/**/*.ts",
     "blocks/CallToAction/config.ts",
     "blocks/Content/config.ts",
+    "blocks/Dusk/config.ts",
     "blocks/FAQs/config.ts",
     "blocks/Features/config.ts",
     "blocks/MediaBlock/config.ts",

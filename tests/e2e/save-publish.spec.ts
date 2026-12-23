@@ -135,9 +135,9 @@ test('saves rich text with formatting, a link, and an embedded block', async ({ 
 
   const { layout } = await readDocument(page, id, true)
   const withEmbed = structuredClone(layout)
-  const content = withEmbed[0]
-  if (content.blockType !== 'content') {
-    throw new Error('Expected Content')
+  const content = withEmbed[1]
+  if (content.blockType !== 'workspace') {
+    throw new Error('Expected Workspace')
   }
   content.items[0].richText = {
     root: {
@@ -189,7 +189,7 @@ test('saves rich text with formatting, a link, and an embedded block', async ({ 
     await enterHomePreview(page)
     await openToolbar(page)
 
-    const richText = page.locator('[data-payload-path="layout.0.items.0.richText"]')
+    const richText = page.locator('[data-payload-path="layout.1.items.0.richText"]')
     await richText.locator('strong').click()
 
     const editor = page.getByRole('region', { name: 'Rich text', exact: true })
@@ -223,7 +223,7 @@ test('saves rich text with formatting, a link, and an embedded block', async ({ 
 
     expect(await applyToolbarAction(page, 'Save')).toMatchObject({
       action: 'save',
-      patches: [{ path: 'layout.0.items.0.richText', value: { root: { type: 'root' } } }],
+      patches: [{ path: 'layout.1.items.0.richText', value: { root: { type: 'root' } } }],
     })
     const published = await readDocument(page, id)
     expect(published.layout).toEqual(publishedBefore.layout)
@@ -240,14 +240,14 @@ test('saves rich text with formatting, a link, and an embedded block', async ({ 
   }
 })
 
-test('edits a block header and a nested Content item in one draft', async ({ page }) => {
+test('edits a block header and a nested Workspace item in one draft', async ({ page }) => {
   const id = await getHomeDocumentId(page)
   const original = await readDocument(page, id, true)
   const published = await readDocument(page, id)
   const layout = structuredClone(original.layout)
-  const content = layout[0]
-  if (content.blockType !== 'content') {
-    throw new Error('Expected Content')
+  const content = layout[1]
+  if (content.blockType !== 'workspace') {
+    throw new Error('Expected Workspace')
   }
   content.items[1].richText = blockRichText('AI Meeting Scheduler', 'Original schedule', 'h3')
   await saveLayout(page, id, layout)
@@ -256,14 +256,14 @@ test('edits a block header and a nested Content item in one draft', async ({ pag
     await openToolbar(page)
 
     const field = (path: string) => page.locator(`[data-payload-path="${path}"]`)
-    for (const index of [0, 1, 2, 3, 4]) {
+    for (const index of [1, 2, 3, 4, 5, 6, 7]) {
       await expect(field(`layout.${index}.header`)).toHaveAttribute(
         'data-payload-rich-text',
         /"root"/,
       )
     }
-    const header = field('layout.1.header')
-    const item = field('layout.0.items.1.richText')
+    const header = field('layout.2.header')
+    const item = field('layout.1.items.1.richText')
     const editor = page.getByRole('region', { name: 'Rich text', exact: true })
     const apply = page.getByRole('button', { name: 'Apply changes', exact: true })
     const heading = `Features ${Date.now()}`
@@ -307,18 +307,19 @@ test('edits a block header and a nested Content item in one draft', async ({ pag
     expect((await readDocument(page, id, true)).layout).toEqual(layout)
 
     expect(await applyToolbarAction(page, 'Save')).toMatchObject({
-      patches: [{ path: 'layout.1.header' }, { path: 'layout.0.items.1.richText' }],
+      patches: [{ path: 'layout.2.header' }, { path: 'layout.1.items.1.richText' }],
     })
     expect((await readDocument(page, id)).layout).toEqual(published.layout)
     const draft = await readDocument(page, id, true)
-    expect(draft.layout.slice(2)).toEqual(original.layout.slice(2))
-    const before = original.layout[0]
-    const after = draft.layout[0]
-    if (before.blockType !== 'content' || after.blockType !== 'content') {
-      throw new Error('Expected Content')
+    expect(draft.layout.slice(0, 1)).toEqual(original.layout.slice(0, 1))
+    expect(draft.layout.slice(3)).toEqual(original.layout.slice(3))
+    const before = original.layout[1]
+    const after = draft.layout[1]
+    if (before.blockType !== 'workspace' || after.blockType !== 'workspace') {
+      throw new Error('Expected Workspace')
     }
     expect(after.items[0]).toEqual(before.items[0])
-    expect(after.items[1].illustration).toEqual(before.items[1].illustration)
+    expect(after.items[1].id).toEqual(before.items[1].id)
     await enterHomePreview(page)
     await expect(header.locator('h2')).toHaveText(heading)
     await expect(item.locator('p')).toHaveText(paragraph)
@@ -355,7 +356,7 @@ for (const { label, path } of [
 test('reopens the rich text editor with its rejected draft and field error', async ({ page }) => {
   await enterHomePreview(page)
   await openToolbar(page)
-  const path = 'layout.0.header'
+  const path = 'layout.1.header'
   await page.locator(`[data-payload-path="${path}"] h2`).click()
   const editor = page.getByRole('dialog', { name: 'Edit rich text' })
   const heading = editor.getByLabel('Text segment 1', { exact: true })
@@ -550,8 +551,8 @@ test('saves a button label and FAQ answer without changing neighboring rows', as
   const id = await getHomeDocumentId(page)
   const { layout } = await readDocument(page, id, true)
   const expected = structuredClone(layout)
-  const faq = expected[3]
-  const cta = expected[4]
+  const faq = expected[6]
+  const cta = expected[7]
   if (faq.blockType !== 'faqs' || cta.blockType !== 'cta' || !cta.links?.length) {
     throw new Error('Expected seeded FAQs and CTA')
   }
@@ -560,14 +561,14 @@ test('saves a button label and FAQ answer without changing neighboring rows', as
 
   await enterHomePreview(page)
   await openToolbar(page)
-  const link = page.locator('[data-payload-path="layout.4.links.0.link.label"]')
+  const link = page.locator('[data-payload-path="layout.7.links.0.link.label"]')
   await stageFieldEdit(page, link, 'Join now')
-  await expect(link).toHaveAttribute('href', '/admin')
+  await expect(link).toHaveAttribute('href', cta.links[0].link.url!)
   const trigger = page.locator('[data-slot="accordion-trigger"]').first()
   // Click the chevron at the right edge. The question itself opens its text editor.
   const width = await trigger.evaluate((button) => button.clientWidth)
   await trigger.click({ position: { x: width - 8, y: 16 } })
-  const answer = page.locator('[data-payload-path="layout.3.items.0.answer"]')
+  const answer = page.locator('[data-payload-path="layout.6.items.0.answer"]')
   await expect(answer).toBeVisible()
   await stageFieldEdit(page, answer, 'Updated answer')
   try {

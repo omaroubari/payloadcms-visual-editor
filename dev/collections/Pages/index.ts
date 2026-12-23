@@ -1,5 +1,14 @@
 import type { CollectionConfig } from 'payload'
 
+import {
+  Footer,
+  Integrations,
+  LogoCloud,
+  Pipeline,
+  Pricing,
+  Stats,
+  Workspace,
+} from '@/blocks/Dusk/config'
 import { hero } from '@/heros/config'
 import {
   MetaDescriptionField,
@@ -78,7 +87,21 @@ export const Pages: CollectionConfig<'pages'> = {
               admin: {
                 initCollapsed: true,
               },
-              blocks: [Content, Features, Testimonials, FAQs, CallToAction, MediaBlock],
+              blocks: [
+                LogoCloud,
+                Content,
+                Features,
+                Testimonials,
+                FAQs,
+                CallToAction,
+                MediaBlock,
+                Workspace,
+                Integrations,
+                Stats,
+                Pipeline,
+                Pricing,
+                Footer,
+              ],
               required: true,
             },
           ],

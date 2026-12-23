@@ -59,7 +59,7 @@ test('edits draft and non-draft preview documents', async ({ page }) => {
   await expect(visualEditorReady).toHaveCount(1)
   await expect(titleTargets).toHaveCount(3)
 
-  const unsupportedBlockText = page.getByText('Marketing Campaigns', { exact: true })
+  const unsupportedBlockText = page.getByRole('img', { name: 'Spotify', exact: true })
 
   await expect(unsupportedBlockText).not.toHaveAttribute('data-payload-path', /.*/)
   await unsupportedBlockText.click()

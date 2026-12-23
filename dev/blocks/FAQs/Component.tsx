@@ -17,14 +17,18 @@ export const FAQsBlock = (block: FAQsBlockType) => {
   }
 
   return (
-    <section className="bg-muted py-16 md:py-24">
-      <div className="mx-auto max-w-5xl px-4 md:px-6">
-        <div>
-          <RichText {...editable(block, 'header')} className="[&_p]:text-balance" data={header} />
+    <section className="py-16 md:py-24" id="faq">
+      <div className="mx-auto grid max-w-7xl gap-12 px-6 md:grid-cols-2 md:gap-6">
+        <div className="max-w-sm">
+          <RichText
+            {...editable(block, 'header')}
+            className="[&_h2]:text-4xl! [&_h2]:font-medium [&_h2]:tracking-tight! [&_p]:text-balance"
+            data={header}
+          />
         </div>
 
-        <div className="mt-12">
-          <Accordion className="bg-card ring-foreground/5 rounded-(--radius) w-full border border-transparent px-8 py-3 shadow ring-1">
+        <div className="min-w-0">
+          <Accordion className="w-full">
             {items.map((item, index) => {
               if (!item.question) {
                 return null
@@ -32,15 +36,15 @@ export const FAQsBlock = (block: FAQsBlockType) => {
 
               return (
                 <AccordionItem
-                  className="border-dotted"
-                  key={`${item.question}-${index}`}
-                  value={`item-${index + 1}`}
+                  className="border-dashed"
+                  key={item.id ?? index}
+                  value={item.id ?? `item-${index + 1}`}
                 >
                   <AccordionTrigger className="cursor-pointer text-base hover:no-underline">
                     <span {...editable(item, 'question')}>{item.question}</span>
                   </AccordionTrigger>
                   <AccordionContent keepMounted>
-                    <p {...editable(item, 'answer')} className="text-base">
+                    <p {...editable(item, 'answer')} className="text-muted-foreground text-base">
                       {item.answer}
                     </p>
                   </AccordionContent>

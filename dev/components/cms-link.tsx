@@ -55,6 +55,16 @@ export const CMSLink = (props: CMSLinkType) => {
   const variant = appearance === 'outline' ? 'outline' : 'default'
   const isExternal = /^(https?:|mailto:|tel:)/.test(href)
 
+  /* Ensure we don't break any styles set by richText */
+  if (appearance === 'inline') {
+    return (
+      <Link {...labelAttrs} className={cn(className)} href={href || url || ''} {...newTabProps}>
+        {label}
+        {children}
+      </Link>
+    )
+  }
+
   if (isExternal) {
     return (
       <Button
@@ -68,16 +78,6 @@ export const CMSLink = (props: CMSLinkType) => {
         size={size}
         variant={variant}
       />
-    )
-  }
-
-  /* Ensure we don't break any styles set by richText */
-  if (appearance === 'inline') {
-    return (
-      <Link {...labelAttrs} className={cn(className)} href={href || url || ''} {...newTabProps}>
-        {label}
-        {children}
-      </Link>
     )
   }
 

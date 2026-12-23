@@ -39,6 +39,12 @@ export default buildConfig({
     Posts,
     {
       slug: 'media',
+      access: {
+        read: ({ req }) =>
+          req.user
+            ? true
+            : { filename: { in: ['dusk-mail.png', 'mist-editor.png', 'mist-review.png'] } },
+      },
       fields: [],
       upload: {
         staticDir: path.resolve(dirname, 'media'),
