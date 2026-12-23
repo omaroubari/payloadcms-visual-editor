@@ -22,6 +22,7 @@
     "hooks": "dev/hooks"
   },
   "registries": {
+    "@tailark-oss": "https://oss.tailark.com/r/{name}.json",
     "@tailark": "https://tailark.com/r/{name}.json",
     "@motion-primitives": "https://motion-primitives.com/c/{name}.json"
   }

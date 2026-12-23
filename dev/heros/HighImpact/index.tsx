@@ -1,94 +1,100 @@
+import { HeroHeader } from '@/blocks/Dusk/Header'
 import { CMSLink } from '@/components/cms-link'
-import { HeroHeader } from 'dev/components/header'
-import { Sparkle } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import Link from 'next/link'
 import { editable } from 'payloadcms-visual-editor'
-import React from 'react'
 
 import type { HeroData } from '../RenderHero'
 
-const getImageURL = (media?: HeroData['media']) => {
-  if (!media || typeof media !== 'object') {
-    return null
-  }
-
-  return media.url ?? null
-}
-
-export const HighImpactHero: React.FC<HeroData> = (hero) => {
+export function HighImpactHero(hero: HeroData) {
   const { announcement, heading, links, media, subheading } = hero
   if (!heading) {
     return null
   }
-
-  const imageURL = getImageURL(media)
+  const split = heading.indexOf('. ')
 
   return (
     <>
       <HeroHeader />
-      <section className="before:bg-muted border-e-foreground relative overflow-hidden before:absolute before:inset-1 before:h-[calc(100%-8rem)] before:rounded-2xl sm:before:inset-2 md:before:rounded-[2rem] lg:before:h-[calc(100%-14rem)]">
-        <div className="py-20 md:py-36">
-          <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
+
+      <section className="overflow-hidden">
+        <div className="relative pt-24 md:pt-40 lg:pb-20 2xl:pt-64">
+          <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 lg:grid-cols-2">
             <div>
-              {announcement ? (
-                <div className="hover:bg-foreground/5 mx-auto flex w-fit items-center justify-center gap-2 rounded-md py-0.5 pl-1 pr-3 transition-colors duration-150">
-                  <div
-                    aria-hidden
-                    className="border-background bg-linear-to-b dark:inset-shadow-2xs to-foreground from-primary relative flex size-5 items-center justify-center rounded border shadow-md shadow-black/20 ring-1 ring-black/10"
+              {announcement && (
+                <Link className="flex w-fit items-center gap-2 font-medium" href="#product">
+                  <span className="text-sm">New</span>
+                  <span
+                    {...editable(hero, 'announcement')}
+                    className="text-muted-foreground text-sm"
                   >
-                    <div className="absolute inset-x-0 inset-y-1.5 border-y border-dotted border-white/25" />
-                    <div className="absolute inset-x-1.5 inset-y-0 border-x border-dotted border-white/25" />
-                    <Sparkle className="size-3 fill-white stroke-white drop-shadow" />
-                  </div>
-                  <span {...editable(hero, 'announcement')} className="font-medium">
                     {announcement}
                   </span>
-                </div>
-              ) : null}
 
-              <h1
-                {...editable(hero, 'heading')}
-                className="mx-auto mt-8 max-w-3xl text-balance text-4xl font-bold tracking-tight sm:text-5xl"
-              >
-                {heading}
-              </h1>
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              )}
 
-              {subheading ? (
-                <p
-                  {...editable(hero, 'subheading')}
-                  className="text-muted-foreground mx-auto my-6 max-w-xl text-balance text-xl"
+              <div className="mt-8 flex max-w-md flex-col gap-4">
+                <h1
+                  {...editable(hero, 'heading')}
+                  className="text-balance text-5xl font-medium tracking-[-0.075em] md:text-6xl"
                 >
-                  {subheading}
-                </p>
-              ) : null}
-
-              {links?.length ? (
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  {links.map(({ link }, index) => (
-                    <CMSLink key={index} {...link} labelAttrs={editable(link, 'label')} size="lg" />
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="relative">
-            <div className="relative z-10 mx-auto max-w-5xl px-6">
-              <div className="mt-12 md:mt-16">
-                <div className="bg-background rounded-(--radius) relative mx-auto overflow-hidden border border-transparent shadow-lg shadow-black/10 ring-1 ring-black/10">
-                  {imageURL ? (
-                    <img alt={heading} className="h-auto w-full object-cover" src={imageURL} />
+                  {split < 0 ? (
+                    heading
                   ) : (
-                    <div className="bg-muted/60 flex aspect-16/10 items-center justify-center">
-                      <div className="bg-background/80 rounded-2xl border border-black/5 p-8 shadow-lg shadow-black/5">
-                        <p className="text-muted-foreground text-sm uppercase tracking-[0.3em]">
-                          Live Preview
-                        </p>
-                        <p className="mt-3 text-2xl font-semibold">Add hero media in Payload</p>
-                      </div>
-                    </div>
+                    <>
+                      {heading.slice(0, split + 1)}{' '}
+                      <span className="text-muted-foreground">{heading.slice(split + 2)}</span>
+                    </>
                   )}
+                </h1>
+
+                <div className="flex max-w-md flex-col gap-6">
+                  <p
+                    {...editable(hero, 'subheading')}
+                    className="text-muted-foreground tracking-[-0.022em]"
+                  >
+                    {subheading}
+                  </p>
+
+                  <div className="flex flex-wrap gap-3">
+                    {links?.map(({ id, link }) => (
+                      <CMSLink
+                        key={id ?? link.label}
+                        {...link}
+                        className={
+                          link.appearance === 'outline' ? 'rounded-full bg-white/5' : 'rounded-full'
+                        }
+                        labelAttrs={editable(link, 'label')}
+                        size="default"
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
+            </div>
+
+            <div className="sm:aspect-5/3 lg:aspect-5/4 relative aspect-square overflow-hidden rounded-3xl w-full lg:ml-auto lg:max-w-[31rem] 2xl:max-w-xl">
+              <div className="bg-background min-w-3xl ring-foreground/6.5 before:mask-radial-at-top-left before:mask-radial-from-65% before:mask-radial-[100%_60%] before:ring-foreground before:border-foreground/10 absolute left-6 top-6 z-10 rounded-2xl p-2 shadow-lg ring before:absolute before:-inset-px before:z-10 before:size-56 before:rounded-tl-2xl before:border-l before:border-t lg:left-8 lg:top-8">
+                <div aria-hidden className="bg-foreground/2 z-1 absolute inset-0 rounded-2xl" />
+                <img
+                  alt="CRM inbox and conversation view"
+                  className="bg-background aspect-15/8 relative rounded-2xl"
+                  fetchPriority="high"
+                  height="1440"
+                  src={(typeof media === 'object' && media?.url) || '/dusk/mail-back.png'}
+                  width="2700"
+                />
+              </div>
+
+              <img
+                alt=""
+                className="size-full rotate-180 rounded-3xl object-cover object-bottom"
+                height={1000}
+                src="/dusk/backdrop.jpg"
+                width={1313}
+              />
             </div>
           </div>
         </div>

@@ -42,7 +42,14 @@ export default async function Page({ params: paramsPromise }: Args) {
   }
 
   const content = (
-    <main className="bg-background min-h-screen">
+    <main
+      className={
+        page.hero.type === 'highImpact'
+          ? 'dusk dark bg-background text-foreground min-h-screen'
+          : 'bg-background min-h-screen'
+      }
+      id="top"
+    >
       <RenderHero {...page.hero} />
       <RenderBlocks blocks={page.layout} />
     </main>

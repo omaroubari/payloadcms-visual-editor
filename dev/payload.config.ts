@@ -39,6 +39,12 @@ export default buildConfig({
     Posts,
     {
       slug: 'media',
+      access: {
+        read: ({ req }) =>
+          req.user
+            ? true
+            : { filename: { in: ['dusk-mail.png', 'mist-editor.png', 'mist-review.png'] } },
+      },
       fields: [],
       upload: {
         staticDir: path.resolve(dirname, 'media'),
@@ -59,7 +65,7 @@ export default buildConfig({
   editor: lexicalEditor() as unknown as Config['editor'],
   email: testEmailAdapter,
   onInit: async (payload) => {
-    await seed(payload)
+    await seed(payload, { preserveHome: true })
   },
   plugins: [
     payloadVisualEditor({

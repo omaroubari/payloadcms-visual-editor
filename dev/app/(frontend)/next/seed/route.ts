@@ -1,12 +1,11 @@
-
-import { seed } from '@/seed'
+import { seed, seedHome } from '@/seed'
 import config from '@payload-config'
 import { headers } from 'next/headers'
-import { createLocalReq, getPayload } from 'payload'
+import { getPayload } from 'payload'
 
 export const maxDuration = 60 // This function can run for a maximum of 60 seconds
 
-export async function POST(): Promise<Response> {
+export async function POST(request: Request): Promise<Response> {
   const payload = await getPayload({ config })
   const requestHeaders = await headers()
 
@@ -18,11 +17,11 @@ export async function POST(): Promise<Response> {
   }
 
   try {
-    // Create a Payload request object to pass to the Local API for transactions
-    // At this point you should pass in a user, locale, and any other context you need for the Local API
-    const payloadReq = await createLocalReq({ user }, payload)
-
-    await seed(payload)
+    if (new URL(request.url).searchParams.get('replace') === 'home') {
+      await seedHome(payload, { revalidate: true })
+    } else {
+      await seed(payload, { revalidate: true })
+    }
 
     return Response.json({ success: true })
   } catch (e) {

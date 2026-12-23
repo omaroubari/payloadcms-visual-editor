@@ -1,6 +1,6 @@
 import type { Block } from 'payload'
 
-import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+import { itemRichText } from '@/fields/itemRichText'
 
 export const Content: Block = {
   slug: 'content',
@@ -21,24 +21,7 @@ export const Content: Block = {
         initCollapsed: true,
       },
       fields: [
-        {
-          name: 'richText',
-          type: 'richText',
-          editor: lexicalEditor({
-            features: ({ defaultFeatures }) => [
-              ...defaultFeatures,
-              BlocksFeature({
-                blocks: [
-                  {
-                    slug: 'callout',
-                    fields: [{ name: 'message', type: 'text', required: true }],
-                  },
-                ],
-              }),
-            ],
-          }),
-          required: true,
-        },
+        itemRichText(),
         {
           name: 'illustration',
           type: 'select',
