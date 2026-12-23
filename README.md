@@ -17,7 +17,7 @@ Edit CMS content directly on your live pages. Annotate everything else.
 - **Per-Collection Configuration** — Enable or disable editing per Payload collection
 
 ## Demo
-https://github.com/user-attachments/assets/746a7f89-88c8-44b0-87ff-1c53a08c028f
+https://github.com/user-attachments/assets/ba338fb2-cd1d-482b-b476-0061cffa21bf
 
 ## Installation
 
