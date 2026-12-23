@@ -155,6 +155,8 @@ pnpm dev
 
 Visit [http://localhost:3000](http://localhost:3000) to see the demo app.
 
+On first startup, the demo seeds the Tailark Dusk homepage. Later starts preserve edits. Run `pnpm seed` from the project root to replace the Home hero and layout and publish the seeded page again. This uses the database configured in `dev/.env`. An authenticated `POST /next/seed` performs the same reset.
+
 If you already have a SQLite demo database from before the block conversion, run `node dev/scripts/migrate-block-rich-text.mjs` with Node 24 before starting the dev server. The script backs up the database and converts the existing block and item copy in both pages and page versions. Fresh demo databases use the new fields automatically.
 
 ### Testing & Linting

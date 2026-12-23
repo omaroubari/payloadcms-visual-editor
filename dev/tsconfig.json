@@ -28,6 +28,7 @@
     "lib/**/*.ts",
     "payload-types.ts",
     "payload.config.ts",
+    "scripts/seed.ts",
     "seed.ts",
     "utilities/deepMerge.ts",
     "utilities/generatePreviewPath.ts",

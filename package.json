@@ -37,6 +37,7 @@
     "generate:types": "pnpm dev:generate-types",
     "lint": "eslint",
     "lint:fix": "eslint ./src --fix",
+    "seed": "cd dev && cross-env TSX_TSCONFIG_PATH=./tsconfig.json PAYLOAD_CONFIG_PATH=./payload.config.ts payload run scripts/seed.ts",
     "test": "pnpm test:unit && pnpm test:int && pnpm test:e2e",
     "test:e2e": "playwright test",
     "test:int": "vitest run tests/integration",

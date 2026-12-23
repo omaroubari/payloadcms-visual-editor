@@ -8,7 +8,12 @@ import type { Page } from './payload-types.js'
 import { blockRichText } from './helpers/blockRichText.js'
 import { devUser } from './helpers/credentials.js'
 
-export const seed = async (payload: Payload) => {
+type SeedOptions = {
+  preserveHome?: boolean
+  revalidate?: boolean
+}
+
+export const seed = async (payload: Payload, options: SeedOptions = {}) => {
   const { totalDocs } = await payload.count({
     collection: 'users',
     where: {
@@ -25,7 +30,7 @@ export const seed = async (payload: Payload) => {
     })
   }
 
-  await seedHome(payload)
+  await seedHome(payload, options)
 
   const postsCount = await payload.count({
     collection: 'posts',
@@ -49,7 +54,7 @@ export const seed = async (payload: Payload) => {
 }
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
-export async function seedHome(payload: Payload, replace = false) {
+export async function seedHome(payload: Payload, { preserveHome, revalidate }: SeedOptions = {}) {
   const {
     docs: [home],
   } = await payload.find({
@@ -64,7 +69,7 @@ export async function seedHome(payload: Payload, replace = false) {
     },
   })
 
-  if (home && !replace) {
+  if (home && preserveHome) {
     return
   }
   const media = async (filename: string) => {
@@ -274,12 +279,14 @@ export async function seedHome(payload: Payload, replace = false) {
     ],
     title: 'Home',
   }
+  // Next.js cache invalidation is available only inside a request.
+  const context = { disableRevalidate: !revalidate }
   if (home) {
-    await payload.update({ id: home.id, collection: 'pages', data: homePageData })
+    await payload.update({ id: home.id, collection: 'pages', context, data: homePageData })
   } else {
     await payload.create({
       collection: 'pages',
-      context: { disableRevalidate: true },
+      context,
       data: homePageData,
     })
   }

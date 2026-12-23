@@ -65,7 +65,7 @@ export default buildConfig({
   editor: lexicalEditor() as unknown as Config['editor'],
   email: testEmailAdapter,
   onInit: async (payload) => {
-    await seed(payload)
+    await seed(payload, { preserveHome: true })
   },
   plugins: [
     payloadVisualEditor({

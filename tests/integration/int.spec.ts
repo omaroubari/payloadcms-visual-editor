@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import type { ContentSourceMap, RichTextValue } from '../../src/index.js'
 
+import { seed } from '../../dev/seed.js'
 import { visualEditorMutationHandler } from '../../src/endpoints/visualEditorMutationHandler.js'
 import { createEditableAttrs, editable } from '../../src/index.js'
 import { parsePatches } from '../../src/utils/parse-patches.js'
@@ -679,4 +680,52 @@ describe('Visual editor save mutation', () => {
       },
     })
   })
+})
+
+test('startup preserves Home edits and an explicit seed restores the published Tailark page', async () => {
+  const readHome = async () => {
+    const result = await payload.find({
+      collection: 'pages',
+      depth: 0,
+      where: { slug: { equals: 'home' } },
+    })
+    expect(result.totalDocs).toBe(1)
+    return result.docs[0]
+  }
+
+  const home = await readHome()
+  const mediaCount = await payload.count({ collection: 'media' })
+  await payload.update({
+    id: home.id,
+    collection: 'pages',
+    context: { disableRevalidate: true },
+    data: {
+      _status: 'published',
+      hero: { ...home.hero, heading: 'Edited headline' },
+      layout: home.layout.slice(0, 1),
+    },
+  })
+
+  await seed(payload, { preserveHome: true })
+  expect((await readHome()).hero.heading).toBe('Edited headline')
+
+  await seed(payload)
+  const restored = await readHome()
+  expect(restored).toMatchObject({
+    id: home.id,
+    _status: 'published',
+    hero: { type: 'highImpact', heading: 'One CRM. Every customer.', media: home.hero.media },
+  })
+  expect(restored.layout.map((block) => block.blockType)).toEqual([
+    'logoCloud',
+    'workspace',
+    'integrations',
+    'stats',
+    'pipeline',
+    'pricing',
+    'faqs',
+    'cta',
+    'footer',
+  ])
+  expect(await payload.count({ collection: 'media' })).toEqual(mediaCount)
 })

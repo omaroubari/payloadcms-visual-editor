@@ -18,9 +18,9 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     if (new URL(request.url).searchParams.get('replace') === 'home') {
-      await seedHome(payload, true)
+      await seedHome(payload, { revalidate: true })
     } else {
-      await seed(payload)
+      await seed(payload, { revalidate: true })
     }
 
     return Response.json({ success: true })
